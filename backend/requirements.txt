@@ -1,0 +1,8 @@
+fastapi
+uvicorn[standard]
+litellm
+supabase
+pydantic
+python-dotenv
+bcrypt
+pyjwt
