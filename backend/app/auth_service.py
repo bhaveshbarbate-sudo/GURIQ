@@ -163,8 +163,8 @@ def register_user(email: str, password: str, name: str = "") -> dict:
         
         if result.data:
             user = result.data[0]
-            access_token = create_access_token(int(user["id"]), user["email"])
-            refresh_token = create_refresh_token(int(user["id"]), user["email"])
+            access_token = create_access_token(str(user["id"]), user["email"])
+            refresh_token = create_refresh_token(str(user["id"]), user["email"])
             
             return {
                 "access_token": access_token,
@@ -213,8 +213,8 @@ def login_user(email: str, password: str) -> dict:
         clear_login_attempts(email)
         
         # Create tokens
-        access_token = create_access_token(int(user["id"]), user["email"])
-        refresh_token = create_refresh_token(int(user["id"]), user["email"])
+        access_token = create_access_token(str(user["id"]), user["email"])
+        refresh_token = create_refresh_token(str(user["id"]), user["email"])
         
         return {
             "access_token": access_token,

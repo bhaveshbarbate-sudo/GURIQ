@@ -1,285 +1,177 @@
 "use client";
 
 import React, { useState } from 'react';
-
-type AuthMode = 'login' | 'register' | 'form';
+import { useAuth } from "@/app/AuthContext";
+import { useRouter } from "next/navigation";
 
 const OnboardingForm = () => {
-  // Auth state
-  const [authMode, setAuthMode] = useState<AuthMode>('login');
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [authError, setAuthError] = useState<string | null>(null);
-  const [authLoading, setAuthLoading] = useState(false);
-  const [token, setToken] = useState<string | null>(null);
-
-  // Form state
+  const [name, setName] = useState('');
   const [challenge, setChallenge] = useState('');
   const [timeframe, setTimeframe] = useState('3');
   const [weeklyTime, setWeeklyTime] = useState('5-10');
   const [experienceLevel, setExperienceLevel] = useState('Beginner');
   const [learningStyle, setLearningStyle] = useState('Visual');
-  const [name, setName] = useState('');
+  
   const [isLoading, setIsLoading] = useState(false);
-  const [roadmap, setRoadmap] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [roadmap, setRoadmap] = useState<string | null>(null);
+  const [success, setSuccess] = useState(false);
+  const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
 
-  // Load token from localStorage on mount
-  React.useEffect(() => {
-    const savedToken = localStorage.getItem('guriq_token');
-    if (savedToken) {
-      setToken(savedToken);
-      setAuthMode('form');
+  const { token, logout } = useAuth();
+  const router = useRouter();
+
+  const validateForm = () => {
+    const errors: Record<string, string> = {};
+
+    if (!name.trim()) {
+      errors.name = 'Name is required';
+    } else if (name.trim().length < 2) {
+      errors.name = 'Name must be at least 2 characters';
     }
-  }, []);
 
-  // Handle register
-  const handleRegister = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthLoading(true);
-    setAuthError(null);
-
-    try {
-      const response = await fetch('/register', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.detail || 'Registration failed');
-      }
-
-      localStorage.setItem('guriq_token', data.access_token);
-      setToken(data.access_token);
-      setAuthMode('form');
-      setEmail('');
-      setPassword('');
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Registration failed');
-    } finally {
-      setAuthLoading(false);
+    if (!challenge.trim()) {
+      errors.challenge = 'Challenge or goal is required';
+    } else if (challenge.trim().length < 5) {
+      errors.challenge = 'Please describe your challenge in at least 5 characters';
     }
+
+    setValidationErrors(errors);
+    return Object.keys(errors).length === 0;
   };
 
-  // Handle login
-  const handleLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setAuthLoading(true);
-    setAuthError(null);
-
+  const submitForm = async () => {
     try {
-      const response = await fetch('/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
-      });
-
-      const data = await response.json();
-      if (!response.ok) {
-        throw new Error(data.detail || 'Login failed');
-      }
-
-      localStorage.setItem('guriq_token', data.access_token);
-      setToken(data.access_token);
-      setAuthMode('form');
-      setEmail('');
-      setPassword('');
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Login failed');
-    } finally {
-      setAuthLoading(false);
-    }
-  };
-
-  // Handle logout
-  const handleLogout = () => {
-    localStorage.removeItem('guriq_token');
-    setToken(null);
-    setAuthMode('login');
-    setChallenge('');
-    setName('');
-    setRoadmap(null);
-  };
-
-  // Handle form submit
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
-    setError(null);
-    setRoadmap(null);
-
-    try {
-      const response = await fetch('/roadmap', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`,
+      const response = await fetch("/roadmap", {
+        method: "POST",
+        headers: { 
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${token}` // Add JWT token
         },
         body: JSON.stringify({
-          name: name || 'Friend',
+          name: name || "Friend",
           focus_area: challenge,
           timeline: `${timeframe} months`,
           challenge: challenge,
           priority: experienceLevel,
+          weekly_time: weeklyTime,
+          learning_style: learningStyle,
         }),
       });
 
       if (!response.ok) {
         const body = await response.text();
-        throw new Error(`API error: ${response.status} ${body}`);
+        throw new Error(`Server error: ${response.status}`);
       }
 
       const data = await response.json();
       setRoadmap(data.roadmap);
+      setSuccess(true);
+      setError(null);
+      
+      setTimeout(() => setSuccess(false), 3000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Unexpected error');
+      throw err;
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setRoadmap(null);
+
+    if (!validateForm()) {
+      setError('Please fix the errors below before submitting.');
+      return;
+    }
+
+    setIsLoading(true);
+
+    try {
+      await submitForm();
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : "Unexpected error occurred";
+      setError(errorMsg);
     } finally {
       setIsLoading(false);
     }
   };
 
-  // Show login/register page
-  if (!token) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-screen p-8 bg-slate-50">
-        <div className="w-full max-w-sm bg-white rounded-lg shadow p-8">
-          <h1 className="text-3xl font-bold mb-6 text-center">GURIQ</h1>
-          
-          {authMode === 'login' ? (
-            <>
-              <h2 className="text-xl font-semibold mb-4">Login</h2>
-              <form onSubmit={handleLogin} className="space-y-4">
-                <input
-                  type="email"
-                  placeholder="Email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                <input
-                  type="password"
-                  placeholder="Password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                <button
-                  type="submit"
-                  disabled={authLoading}
-                  className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {authLoading ? 'Logging in...' : 'Login'}
-                </button>
-              </form>
-              {authError && <p className="text-red-600 text-sm mt-4">{authError}</p>}
-              <p className="text-center mt-4 text-sm">
-                Don't have an account?{' '}
-                <button
-                  onClick={() => {
-                    setAuthMode('register');
-                    setAuthError(null);
-                  }}
-                  className="text-blue-600 hover:underline"
-                >
-                  Register
-                </button>
-              </p>
-            </>
-          ) : (
-            <>
-              <h2 className="text-xl font-semibold mb-4">Register</h2>
-              <form onSubmit={handleRegister} className="space-y-4">
-                <input
-                  type="email"
-                  placeholder="Email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                <input
-                  type="password"
-                  placeholder="Password (min 6 characters)"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                  minLength={6}
-                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
-                <button
-                  type="submit"
-                  disabled={authLoading}
-                  className="w-full bg-blue-600 text-white py-2 rounded-lg hover:bg-blue-700 disabled:opacity-50"
-                >
-                  {authLoading ? 'Registering...' : 'Register'}
-                </button>
-              </form>
-              {authError && <p className="text-red-600 text-sm mt-4">{authError}</p>}
-              <p className="text-center mt-4 text-sm">
-                Already have an account?{' '}
-                <button
-                  onClick={() => {
-                    setAuthMode('login');
-                    setAuthError(null);
-                  }}
-                  className="text-blue-600 hover:underline"
-                >
-                  Login
-                </button>
-              </p>
-            </>
-          )}
-        </div>
-      </div>
-    );
-  }
-
-  // Show onboarding form (authenticated)
   return (
-    <div className="flex flex-col items-center justify-center min-h-screen p-8 bg-slate-50">
-      <div className="w-full max-w-sm bg-white rounded-lg shadow p-8">
-        <div className="flex justify-between items-center mb-6">
-          <h1 className="text-3xl font-bold">GURIQ</h1>
+    <div className="flex flex-col items-center justify-center min-h-screen p-8 bg-gray-50">
+      <div className="w-full max-w-2xl">
+        <div className="flex justify-between items-start mb-8">
+          <div>
+            <h1 className="text-4xl font-bold mb-2 text-gray-900">GURIQ Roadmap</h1>
+            <p className="text-gray-600">Answer a few questions to get your personalized roadmap</p>
+          </div>
           <button
-            onClick={handleLogout}
-            className="text-sm bg-red-600 text-white px-3 py-1 rounded hover:bg-red-700"
+            onClick={logout}
+            className="text-sm text-red-600 hover:text-red-700 font-medium"
           >
             Logout
           </button>
         </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
+        
+        <form onSubmit={handleSubmit} className="bg-white rounded-lg shadow p-8 space-y-6">
+          
           <div>
-            <label className="block text-sm font-medium mb-1">Your name</label>
+            <label htmlFor="name" className="block text-sm font-medium text-gray-900">
+              Your name <span className="text-red-500">*</span>
+            </label>
             <input
+              id="name"
               type="text"
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onChange={(e) => {
+                setName(e.target.value);
+                if (validationErrors.name) {
+                  setValidationErrors({ ...validationErrors, name: '' });
+                }
+              }}
+              placeholder="e.g., Bhavesh"
+              className={`mt-2 block w-full rounded-md border-0 py-2 px-3 text-gray-900 shadow-sm ring-1 focus:ring-2 focus:ring-indigo-600 transition ${
+                validationErrors.name ? 'ring-red-500 focus:ring-red-500' : 'ring-gray-300'
+              }`}
             />
+            {validationErrors.name && (
+              <p className="mt-1 text-sm text-red-600">{validationErrors.name}</p>
+            )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Main life challenge *</label>
+            <label htmlFor="challenge" className="block text-sm font-medium text-gray-900">
+              Main life challenge or goal <span className="text-red-500">*</span>
+            </label>
             <input
+              id="challenge"
               type="text"
               value={challenge}
-              onChange={(e) => setChallenge(e.target.value)}
-              required
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              onChange={(e) => {
+                setChallenge(e.target.value);
+                if (validationErrors.challenge) {
+                  setValidationErrors({ ...validationErrors, challenge: '' });
+                }
+              }}
+              placeholder="e.g., Learn AI and launch a career in it"
+              className={`mt-2 block w-full rounded-md border-0 py-2 px-3 text-gray-900 shadow-sm ring-1 focus:ring-2 focus:ring-indigo-600 transition ${
+                validationErrors.challenge ? 'ring-red-500 focus:ring-red-500' : 'ring-gray-300'
+              }`}
             />
+            {validationErrors.challenge && (
+              <p className="mt-1 text-sm text-red-600">{validationErrors.challenge}</p>
+            )}
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Goal timeframe</label>
+            <label htmlFor="timeframe" className="block text-sm font-medium text-gray-900">
+              How long do you have?
+            </label>
             <select
+              id="timeframe"
               value={timeframe}
               onChange={(e) => setTimeframe(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="mt-2 block w-full rounded-md border-0 py-2 px-3 text-gray-900 shadow-sm ring-1 ring-gray-300 focus:ring-2 focus:ring-indigo-600"
             >
               <option value="3">3 months</option>
               <option value="6">6 months</option>
@@ -288,11 +180,14 @@ const OnboardingForm = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Weekly time available</label>
+            <label htmlFor="weeklyTime" className="block text-sm font-medium text-gray-900">
+              Weekly time available
+            </label>
             <select
+              id="weeklyTime"
               value={weeklyTime}
               onChange={(e) => setWeeklyTime(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="mt-2 block w-full rounded-md border-0 py-2 px-3 text-gray-900 shadow-sm ring-1 ring-gray-300 focus:ring-2 focus:ring-indigo-600"
             >
               <option value="5-10">5-10 hours</option>
               <option value="10-20">10-20 hours</option>
@@ -301,11 +196,14 @@ const OnboardingForm = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Experience level</label>
+            <label htmlFor="experienceLevel" className="block text-sm font-medium text-gray-900">
+              Experience level
+            </label>
             <select
+              id="experienceLevel"
               value={experienceLevel}
               onChange={(e) => setExperienceLevel(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="mt-2 block w-full rounded-md border-0 py-2 px-3 text-gray-900 shadow-sm ring-1 ring-gray-300 focus:ring-2 focus:ring-indigo-600"
             >
               <option value="Beginner">Beginner</option>
               <option value="Intermediate">Intermediate</option>
@@ -314,11 +212,14 @@ const OnboardingForm = () => {
           </div>
 
           <div>
-            <label className="block text-sm font-medium mb-1">Learning style</label>
+            <label htmlFor="learningStyle" className="block text-sm font-medium text-gray-900">
+              Learning style
+            </label>
             <select
+              id="learningStyle"
               value={learningStyle}
               onChange={(e) => setLearningStyle(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="mt-2 block w-full rounded-md border-0 py-2 px-3 text-gray-900 shadow-sm ring-1 ring-gray-300 focus:ring-2 focus:ring-indigo-600"
             >
               <option value="Visual">Visual</option>
               <option value="Reading">Reading</option>
@@ -329,28 +230,45 @@ const OnboardingForm = () => {
 
           <button
             type="submit"
-            disabled={isLoading || !challenge}
-            className="w-full mt-8 rounded-md bg-indigo-600 py-2.5 text-center text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 disabled:opacity-50"
+            disabled={isLoading}
+            className="w-full rounded-md bg-indigo-600 py-2.5 text-white font-semibold hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed transition flex items-center justify-center gap-2"
           >
-            {isLoading ? 'Generating...' : 'Create Roadmap'}
+            {isLoading ? (
+              <>
+                <span className="inline-block w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+                Generating your roadmap...
+              </>
+            ) : (
+              "Generate My Roadmap"
+            )}
           </button>
         </form>
 
-        {error && (
-          <div className="mt-6 rounded-md bg-red-50 p-4 text-sm text-red-700">
-            <p>{error}</p>
-            <button
-              onClick={() => setError(null)}
-              className="mt-2 px-4 py-2 bg-red-600 text-white rounded hover:bg-red-700"
-            >
-              Retry
-            </button>
+        {error && Object.keys(validationErrors).length > 0 && (
+          <div className="mt-6 rounded-md bg-yellow-50 p-4 border border-yellow-200">
+            <p className="text-sm font-medium text-yellow-800">{error}</p>
+          </div>
+        )}
+
+        {error && Object.keys(validationErrors).length === 0 && (
+          <div className="mt-6 rounded-md bg-red-50 p-4 border border-red-200">
+            <p className="font-medium text-red-700">Something went wrong</p>
+            <p className="text-sm text-red-600 mt-1">{error}</p>
+          </div>
+        )}
+
+        {success && (
+          <div className="mt-6 rounded-md bg-green-50 p-4 border border-green-200 animate-pulse">
+            <p className="text-sm font-medium text-green-800">✓ Roadmap generated successfully!</p>
           </div>
         )}
 
         {roadmap && (
-          <div className="mt-6 rounded-md bg-green-50 p-4 text-sm text-green-800 whitespace-pre-wrap max-h-96 overflow-y-auto">
-            {roadmap}
+          <div className="mt-6 rounded-md bg-blue-50 p-6 border border-blue-200">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">Your Personalized Roadmap</h2>
+            <div className="text-gray-700 whitespace-pre-wrap text-sm leading-relaxed max-h-96 overflow-y-auto">
+              {roadmap}
+            </div>
           </div>
         )}
       </div>
