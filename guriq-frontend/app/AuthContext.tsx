@@ -19,8 +19,6 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-// Backend runs on port 8000 — frontend runs on port 3000.
-// All API calls must point to the backend explicitly.
 const API_BASE_URL = "http://localhost:8000";
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -28,12 +26,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
 
-  // Load token from localStorage on mount
+  // Load token from localStorage on mount (ONLY on client)
   useEffect(() => {
-    const savedToken = localStorage.getItem("access_token");
-    if (savedToken) {
-      setToken(savedToken);
-      // Optionally: verify token is valid by calling /api/me
+    if (typeof window !== "undefined") {
+      const savedToken = localStorage.getItem("access_token");
+      if (savedToken) {
+        setToken(savedToken);
+      }
     }
     setIsLoading(false);
   }, []);
@@ -54,8 +53,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await response.json();
       setToken(data.access_token);
       setUser(data.user);
-      localStorage.setItem("access_token", data.access_token);
-      localStorage.setItem("refresh_token", data.refresh_token);
+      
+      if (typeof window !== "undefined") {
+        localStorage.setItem("access_token", data.access_token);
+        localStorage.setItem("refresh_token", data.refresh_token);
+      }
     } catch (error) {
       throw error;
     }
@@ -77,8 +79,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const data = await response.json();
       setToken(data.access_token);
       setUser(data.user);
-      localStorage.setItem("access_token", data.access_token);
-      localStorage.setItem("refresh_token", data.refresh_token);
+      
+      if (typeof window !== "undefined") {
+        localStorage.setItem("access_token", data.access_token);
+        localStorage.setItem("refresh_token", data.refresh_token);
+      }
     } catch (error) {
       throw error;
     }
@@ -87,8 +92,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = () => {
     setUser(null);
     setToken(null);
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("refresh_token");
+    if (typeof window !== "undefined") {
+      localStorage.removeItem("access_token");
+      localStorage.removeItem("refresh_token");
+    }
   };
 
   return (

@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { useAuth } from "@/app/AuthContext";
 import { useRouter } from "next/navigation";
+import RoadmapRenderer from "./RoadmapRenderer";
 
 const API_BASE_URL = "http://localhost:8000";
 
@@ -91,10 +92,6 @@ const OnboardingForm = () => {
           if (data.done) {
             setSuccess(true);
             setError(null);
-            // Auto-redirect to dashboard after 1.5 seconds
-            setTimeout(() => {
-              router.push("/");
-            }, 1500);
           }
         }
       }
@@ -125,6 +122,93 @@ const OnboardingForm = () => {
     }
   };
 
+  // Show roadmap result screen (hide form)
+  if (roadmap) {
+    return (
+      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-8">
+        <div className="w-full max-w-4xl">
+          {/* Header */}
+          <div className="bg-white rounded-lg shadow p-8 mb-6">
+            <div className="flex justify-between items-start mb-6">
+              <div>
+                <h1 className="text-4xl font-bold text-gray-900 mb-2">
+                  {challenge}
+                </h1>
+                <p className="text-gray-600">
+                  {timeframe} months • {learningStyle} learning style
+                </p>
+              </div>
+              <button
+                onClick={logout}
+                className="text-sm text-red-600 hover:text-red-700 font-medium"
+              >
+                Logout
+              </button>
+            </div>
+
+            {/* Metadata */}
+            <div className="bg-gray-50 p-4 rounded-md mb-6">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                <div>
+                  <p className="text-gray-600">Your Name</p>
+                  <p className="font-medium text-gray-900">{name}</p>
+                </div>
+                <div>
+                  <p className="text-gray-600">Experience Level</p>
+                  <p className="font-medium text-gray-900">{experienceLevel}</p>
+                </div>
+                <div>
+                  <p className="text-gray-600">Weekly Time</p>
+                  <p className="font-medium text-gray-900">{weeklyTime} hours</p>
+                </div>
+                <div>
+                  <p className="text-gray-600">Learning Style</p>
+                  <p className="font-medium text-gray-900">{learningStyle}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Formatted Roadmap using RoadmapRenderer */}
+          <RoadmapRenderer content={roadmap} learningStyle={learningStyle} />
+
+          {/* Success Message & Action Buttons */}
+          {success && (
+            <div className="mt-6 space-y-4">
+              <div className="rounded-md bg-green-50 p-4 border border-green-200">
+                <p className="text-sm font-medium text-green-800">
+                  ✓ Roadmap generated successfully and saved to your dashboard!
+                </p>
+              </div>
+
+              <div className="flex gap-3">
+                <button
+                  onClick={() => router.push("/")}
+                  className="flex-1 px-6 py-3 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 font-medium text-lg transition"
+                >
+                  View in Dashboard
+                </button>
+                <button
+                  onClick={() => {
+                    setRoadmap(null);
+                    setSuccess(false);
+                    setChallenge("");
+                    setName("");
+                    setError(null);
+                  }}
+                  className="px-6 py-3 bg-gray-200 text-gray-900 rounded-md hover:bg-gray-300 font-medium text-lg transition"
+                >
+                  Create Another
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Show form (default state)
   return (
     <div className="flex flex-col items-center justify-center min-h-screen p-8 bg-gray-50">
       <div className="w-full max-w-2xl">
@@ -249,10 +333,10 @@ const OnboardingForm = () => {
               onChange={(e) => setLearningStyle(e.target.value)}
               className="mt-2 block w-full rounded-md border-0 py-2 px-3 text-gray-900 shadow-sm ring-1 ring-gray-300 focus:ring-2 focus:ring-indigo-600"
             >
-              <option value="Visual">Visual</option>
-              <option value="Reading">Reading</option>
-              <option value="Hands-on">Hands-on</option>
-              <option value="Mixed">Mixed</option>
+              <option value="Visual">Visual (tables, structured)</option>
+              <option value="Reading">Reading (detailed prose)</option>
+              <option value="Hands-on">Hands-on (interactive checklist)</option>
+              <option value="Mixed">Mixed (combination of all)</option>
             </select>
           </div>
 
@@ -282,21 +366,6 @@ const OnboardingForm = () => {
           <div className="mt-6 rounded-md bg-red-50 p-4 border border-red-200">
             <p className="font-medium text-red-700">Something went wrong</p>
             <p className="text-sm text-red-600 mt-1">{error}</p>
-          </div>
-        )}
-
-        {success && (
-          <div className="mt-6 rounded-md bg-green-50 p-4 border border-green-200 animate-pulse">
-            <p className="text-sm font-medium text-green-800">✓ Roadmap generated successfully! Redirecting to dashboard...</p>
-          </div>
-        )}
-
-        {roadmap && (
-          <div className="mt-6 rounded-md bg-blue-50 p-6 border border-blue-200">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Your Personalized Roadmap</h2>
-            <div className="text-gray-700 whitespace-pre-wrap text-sm leading-relaxed max-h-96 overflow-y-auto">
-              {roadmap}
-            </div>
           </div>
         )}
       </div>

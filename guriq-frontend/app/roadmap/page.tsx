@@ -20,12 +20,10 @@ export default function RoadmapPage() {
     );
   }
 
-  // Redirect to login if not authenticated
   if (!user) {
     router.push("/");
     return null;
   }
 
-  // Show onboarding form
   return <OnboardingForm />;
 }
