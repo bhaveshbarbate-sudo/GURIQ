@@ -7,20 +7,19 @@ load_dotenv()
 GROQ_API_KEY = os.getenv("GROQ_API_KEY")
 
 
-def generate_roadmap(payload) -> str:
+def build_prompt(payload) -> str:
     """
-    Generates a personalized roadmap using all onboarding data.
+    Builds the roadmap generation prompt from onboarding payload.
     """
-    
     learning_style_instructions = {
         "Visual": "Use tables, bullet hierarchies, and describe simple diagrams in words (e.g., 'Picture a funnel: awareness → interest → action'). Suggest visual tools like mind maps, calendars, or trackers.",
         "Reading": "Provide detailed written explanations for each step, with context and reasoning. Recommend specific articles, books, or written guides where relevant.",
         "Hands-on": "Focus on immediate actionable tasks and 'learn by doing' exercises. Minimize theory — every step should be something they physically do today.",
         "Mixed": "Combine brief explanations with actionable steps and occasional visual structure (tables, lists).",
     }
-    
+
     style_instruction = learning_style_instructions.get(
-        payload.learning_style, 
+        payload.learning_style,
         learning_style_instructions["Mixed"]
     )
 
@@ -47,12 +46,45 @@ Tailor the roadmap to their:
 - Priority they set
 
 Keep the tone encouraging and practical.
+IMPORTANT: You must generate the COMPLETE roadmap covering every single month in the timeline, all the way to the final month. Do not stop early or truncate. Be concise per month so the full roadmap fits.
 """
+    return prompt
+
+
+def generate_roadmap(payload) -> str:
+    """
+    Generates a personalized roadmap (non-streaming, used by /roadmap).
+    """
+    prompt = build_prompt(payload)
 
     response = completion(
         model="groq/openai/gpt-oss-120b",
         messages=[{"role": "user", "content": prompt}],
         api_key=GROQ_API_KEY,
+        max_tokens=4000,
+        timeout=120,
     )
 
     return response["choices"][0]["message"]["content"]
+
+
+def generate_roadmap_stream(payload):
+    """
+    Generates a personalized roadmap as a stream of chunks (used by /roadmap-stream).
+    Yields text pieces as they arrive from the model.
+    """
+    prompt = build_prompt(payload)
+
+    response = completion(
+        model="groq/openai/gpt-oss-120b",
+        messages=[{"role": "user", "content": prompt}],
+        api_key=GROQ_API_KEY,
+        max_tokens=4000,
+        timeout=120,
+        stream=True,
+    )
+
+    for chunk in response:
+        delta = chunk.choices[0].delta.content
+        if delta:
+            yield delta

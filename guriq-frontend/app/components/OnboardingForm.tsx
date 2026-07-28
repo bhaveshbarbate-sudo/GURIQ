@@ -4,6 +4,8 @@ import React, { useState } from 'react';
 import { useAuth } from "@/app/AuthContext";
 import { useRouter } from "next/navigation";
 
+const API_BASE_URL = "http://localhost:8000";
+
 const OnboardingForm = () => {
   const [name, setName] = useState('');
   const [challenge, setChallenge] = useState('');
@@ -42,11 +44,13 @@ const OnboardingForm = () => {
 
   const submitForm = async () => {
     try {
-      const response = await fetch("/roadmap", {
+      setRoadmap("");
+
+      const response = await fetch(`${API_BASE_URL}/roadmap-stream`, {
         method: "POST",
-        headers: { 
+        headers: {
           "Content-Type": "application/json",
-          "Authorization": `Bearer ${token}` // Add JWT token
+          "Authorization": `Bearer ${token}`
         },
         body: JSON.stringify({
           name: name || "Friend",
@@ -60,16 +64,40 @@ const OnboardingForm = () => {
       });
 
       if (!response.ok) {
-        const body = await response.text();
         throw new Error(`Server error: ${response.status}`);
       }
 
-      const data = await response.json();
-      setRoadmap(data.roadmap);
-      setSuccess(true);
-      setError(null);
-      
-      setTimeout(() => setSuccess(false), 3000);
+      const reader = response.body?.getReader();
+      const decoder = new TextDecoder();
+      let fullRoadmap = "";
+
+      while (reader) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split("\n").filter((line) => line.startsWith("data: "));
+
+        for (const line of lines) {
+          const data = JSON.parse(line.slice(6));
+
+          if (data.error) {
+            throw new Error(data.error);
+          }
+          if (data.text) {
+            fullRoadmap += data.text;
+            setRoadmap(fullRoadmap);
+          }
+          if (data.done) {
+            setSuccess(true);
+            setError(null);
+            // Auto-redirect to dashboard after 1.5 seconds
+            setTimeout(() => {
+              router.push("/");
+            }, 1500);
+          }
+        }
+      }
     } catch (err) {
       throw err;
     }
@@ -259,7 +287,7 @@ const OnboardingForm = () => {
 
         {success && (
           <div className="mt-6 rounded-md bg-green-50 p-4 border border-green-200 animate-pulse">
-            <p className="text-sm font-medium text-green-800">✓ Roadmap generated successfully!</p>
+            <p className="text-sm font-medium text-green-800">✓ Roadmap generated successfully! Redirecting to dashboard...</p>
           </div>
         )}
 

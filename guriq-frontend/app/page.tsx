@@ -2,7 +2,7 @@
 
 import { useAuth } from "./AuthContext";
 import LoginForm from "./components/LoginForm";
-import OnboardingForm from "./components/OnboardingForm";
+import Dashboard from "./components/Dashboard";
 
 export default function Home() {
   const { user, isLoading } = useAuth();
@@ -18,11 +18,9 @@ export default function Home() {
     );
   }
 
-  // Show login form if not authenticated
   if (!user) {
     return <LoginForm />;
   }
 
-  // Show onboarding/roadmap form if authenticated
-  return <OnboardingForm />;
+  return <Dashboard />;
 }

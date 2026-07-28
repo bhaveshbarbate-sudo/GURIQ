@@ -7,6 +7,7 @@ import { useRouter } from "next/navigation";
 export default function LoginForm() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showSignup, setShowSignup] = useState(false);
@@ -22,7 +23,7 @@ export default function LoginForm() {
 
     try {
       await login(email, password);
-      router.push("/roadmap"); // Redirect to roadmap after login
+      router.push("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Login failed");
     } finally {
@@ -35,7 +36,6 @@ export default function LoginForm() {
     setIsLoading(true);
     setError(null);
 
-    // Validate password strength
     if (password.length < 8) {
       setError("Password must be at least 8 characters");
       setIsLoading(false);
@@ -64,7 +64,7 @@ export default function LoginForm() {
 
     try {
       await signup(email, password, name);
-      router.push("/roadmap"); // Redirect to roadmap after signup
+      router.push("/");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Signup failed");
     } finally {
@@ -120,20 +120,29 @@ export default function LoginForm() {
             />
           </div>
 
-          {/* Password field */}
+          {/* Password field with Show/Hide */}
           <div>
             <label htmlFor="password" className="block text-sm font-medium text-gray-900">
               Password
             </label>
-            <input
-              id="password"
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="••••••••"
-              className="mt-2 block w-full rounded-md border-0 py-2 px-3 text-gray-900 shadow-sm ring-1 ring-gray-300 focus:ring-2 focus:ring-indigo-600"
-              required
-            />
+            <div className="relative mt-2">
+              <input
+                id="password"
+                type={showPassword ? "text" : "password"}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="••••••••"
+                className="block w-full rounded-md border-0 py-2 px-3 pr-10 text-gray-900 shadow-sm ring-1 ring-gray-300 focus:ring-2 focus:ring-indigo-600"
+                required
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute right-3 top-1/2 transform -translate-y-1/2 text-sm text-gray-500 hover:text-gray-700 font-medium"
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+            </div>
             {showSignup && (
               <p className="text-xs text-gray-500 mt-2">
                 Must be 8+ chars with uppercase, lowercase, number, and special character
