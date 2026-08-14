@@ -1,0 +1,49 @@
+c:\Users\bhave\GURIQ\backend\_verify_phase25.py:266: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+  from app.modules.roadmap import router  # noqa: F401
+c:\Users\bhave\GURIQ\backend\app\api\v1\router.py:5: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+  from app.modules.onboarding.router import router as onboarding_router
+c:\Users\bhave\GURIQ\backend\app\api\v1\router.py:7: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+  from app.modules.users.router import router as users_router
+C:\Users\bhave\AppData\Local\Programs\Python\Python313\Lib\site-packages\fastapi\testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+  from starlette.testclient import TestClient as TestClient  # noqa
+C:\Users\bhave\AppData\Local\Programs\Python\Python313\Lib\site-packages\anyio\_backends\_asyncio.py:1033: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+  result = context.run(func, *args)
+Roadmap provider error during generation.
+Failed to persist roadmap.
+Failed to load roadmap.
+======================================================================
+Phase 2.5 — Roadmap API / Application Boundary Verification
+======================================================================
+[PASS] imported app.modules.roadmap.router
+[PASS] roadmap router is an APIRouter and is registered in api_router under /roadmap prefix
+[PASS] POST /roadmap and GET /roadmap routes are registered
+[PASS] POST /roadmap and GET /roadmap both depend on get_current_user
+[PASS] POST /roadmap delegates to generate_and_persist_roadmap_for_user; no direct AI/provider calls
+[PASS] GET /roadmap delegates to get_roadmap_for_user; no direct DB queries
+[PASS] POST /roadmap returns 201 with RoadmapGenerateResponse (generated=True, safe fields only)
+[PASS] GET /roadmap returns 200 with RoadmapResponse (safe fields only)
+[PASS] GET /roadmap returns 404 when no roadmap exists
+[PASS] POST /roadmap returns 422 on RoadmapValidationError
+[PASS] POST /roadmap returns 503 on RoadmapProviderError (raw message not leaked)
+[PASS] POST /roadmap returns 503 on RoadmapPersistenceError (raw message not leaked)
+[PASS] GET /roadmap returns 503 on RoadmapPersistenceError (raw message not leaked)
+[PASS] POST /roadmap and GET /roadmap return 401 without Bearer token
+[PASS] POST /roadmap and GET /roadmap return 401 with invalid Bearer token
+[PASS] router NEVER accepts a client-supplied user_id (no path/body/query parameter)
+[PASS] response schemas NEVER expose user_id, id, phases_data, provider metadata, raw AI responses, JWTs, or secrets
+[PASS] 1:1 User -> Roadmap ownership preserved via router; second POST replaces, no duplicates
+[PASS] router does NOT call the AI provider directly (no litellm, no providers.complete, no generate_roadmap)
+[PASS] router does NOT perform direct DB persistence (no SessionLocal, no session.*, no save_roadmap_for_user)
+[PASS] router does NOT log API keys, JWTs, passwords, provider raw responses, or personal info
+[PASS] router does NOT expose raw provider exceptions or SQLAlchemy tracebacks/details
+[PASS] router does NOT implement onboarding completion triggers
+[PASS] router does NOT implement background jobs (no Celery, no Redis, no BackgroundTasks)
+[PASS] auth, users, ai, onboarding, roadmap (service, persistence, schemas, models, integration, router) all import successfully
+[PASS] Phase 2.4.1 generate_roadmap(user) signature and errors intact
+[PASS] Phase 2.4.2 Part 2 save_roadmap_for_user(user, ...) and get_roadmap_for_user(user) signatures intact
+[PASS] Phase 2.4.2 Part 3 generate_and_persist_roadmap_for_user(user) signature intact
+[PASS] Roadmap model from Part 1 unchanged (1:1 ownership, JSONB, CASCADE)
+[PASS] response schemas exported from app.modules.roadmap; existing public API preserved
+======================================================================
+Result: 30/30 checks passed
+======================================================================

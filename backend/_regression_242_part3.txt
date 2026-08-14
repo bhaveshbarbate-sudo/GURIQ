@@ -1,0 +1,35 @@
+c:\Users\bhave\GURIQ\backend\_verify_phase242_part3.py:1006: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+  from app.modules.users import router as users_router  # noqa: F401
+c:\Users\bhave\GURIQ\backend\_verify_phase242_part3.py:1016: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+  from app.modules.onboarding import router as onboarding_router  # noqa: F401
+======================================================================
+Phase 2.4.2 Part 3/3 — Roadmap Integration Verification
+======================================================================
+[PASS] imported app.modules.roadmap.integration
+[PASS] public API: generate_and_persist_roadmap_for_user + 4 re-exported errors
+[PASS] generate_and_persist_roadmap_for_user(user) — single User parameter
+[PASS] no client-supplied user_id path exists in integration module
+[PASS] integration helper accepts only authenticated User — no user_id, email, or client-owned ownership identifier
+[PASS] integration re-exports existing domain errors; no new error types introduced
+[PASS] generate_and_persist_roadmap_for_user raises ValueError on None user
+[PASS] RoadmapValidationError re-raised; persistence NOT called (generation failure -> no persistence)
+[PASS] RoadmapProviderError re-raised; persistence NOT called (provider failure -> no persistence)
+[PASS] RoadmapPersistenceError re-raised; no partial roadmap (persistence layer is transactional)
+[PASS] end-to-end happy path: generation -> persistence -> Roadmap ORM returned with phases_data + RoadmapPhase rows
+[PASS] 1:1 User -> Roadmap ownership preserved; second call replaces, no duplicates
+[PASS] integration reuses generate_roadmap; no second AI pipeline, no direct provider calls
+[PASS] integration does not duplicate provider logic
+[PASS] service.py unchanged: no persistence imports, no save_roadmap_for_user, no SessionLocal
+[PASS] persistence.py unchanged: same public API, no integration imports (no circular dependency)
+[PASS] generate_roadmap(user) signature unchanged
+[PASS] integration has no router, no API endpoints, no background jobs, no Celery, no Redis, no onboarding triggers
+[PASS] integration does not log API keys, JWTs, passwords, provider raw responses, or personal info
+[PASS] integration does not expose raw provider exceptions or SQLAlchemy tracebacks/details
+[PASS] integration helper exported from app.modules.roadmap; existing public API preserved
+[PASS] auth, users, ai, onboarding, roadmap (service, persistence, schemas, models, integration) all import successfully
+[PASS] Phase 2.4.1 generate_roadmap(user) signature and errors intact
+[PASS] Phase 2.4.2 Part 2 save_roadmap_for_user(user, ...) and get_roadmap_for_user(user) signatures intact
+[PASS] Roadmap model from Part 1 unchanged (1:1 ownership, JSONB, CASCADE)
+======================================================================
+Result: 25/25 checks passed
+======================================================================

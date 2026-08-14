@@ -1,0 +1,27 @@
+Failed to persist roadmap.
+Failed to load roadmap.
+c:\Users\bhave\GURIQ\backend\_verify_phase242_part2.py:466: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+  from app.modules.users import router as users_router  # noqa: F401
+c:\Users\bhave\GURIQ\backend\_verify_phase242_part2.py:476: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+  from app.modules.onboarding import router as onboarding_router  # noqa: F401
+======================================================================
+Phase 2.4.2 Part 2/3 — Roadmap Persistence Service Verification
+======================================================================
+[PASS] imported app.modules.roadmap.persistence
+[PASS] public API: RoadmapPersistenceError, save_roadmap_for_user, get_roadmap_for_user
+[PASS] save_roadmap_for_user(user, ...) and get_roadmap_for_user(user) — no user_id path
+[PASS] no client-supplied user_id path exists in persistence module
+[PASS] RoadmapPersistenceError is a safe domain exception (not SQLAlchemyError)
+[PASS] _extract_roadmap normalizes Roadmap and RoadmapGenerationResult, rejects other types
+[PASS] _phases_to_jsonb preserves order and allowlists fields (order, title, description)
+[PASS] save_roadmap_for_user raises ValueError on None user
+[PASS] save_roadmap_for_user raises TypeError on wrong input type
+[PASS] save_roadmap_for_user translates DB errors to RoadmapPersistenceError and rolls back
+[PASS] get_roadmap_for_user raises ValueError on None user
+[PASS] get_roadmap_for_user translates DB errors to RoadmapPersistenceError
+[PASS] auth, users, ai, onboarding, roadmap modules all import successfully
+[PASS] Phase 2.4.1 generate_roadmap(user) signature intact; persistence does not wrap it
+[PASS] Roadmap model from Part 1 unchanged (1:1 ownership, JSONB, CASCADE)
+======================================================================
+Result: 15/15 checks passed
+======================================================================

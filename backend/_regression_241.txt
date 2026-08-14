@@ -1,0 +1,53 @@
+Failed to parse roadmap JSON block; rejecting.
+
+=== 1. schemas.py ===
+[PASS] RoadmapPhase accepts valid input
+[PASS] RoadmapPhase rejects order=0
+[PASS] RoadmapPhase rejects short title
+[PASS] RoadmapPhase rejects whitespace-only title
+[PASS] RoadmapPhase rejects short description
+[PASS] Roadmap accepts valid input
+[PASS] Roadmap rejects non-contiguous phase order
+[PASS] Roadmap rejects duplicate phase order
+[PASS] Roadmap rejects duration_days < MIN
+[PASS] Roadmap rejects duration_days > MAX
+[PASS] Roadmap rejects < MIN_PHASES
+[PASS] Roadmap rejects short goal
+[PASS] Roadmap rejects long goal
+
+=== 2. prompts.py ===
+[PASS] ROADMAP_GENERATION_PROMPT exists
+[PASS] prompt mentions field 'goal'
+[PASS] prompt mentions field 'duration_days'
+[PASS] prompt mentions field 'summary'
+[PASS] prompt mentions field 'phases'
+[PASS] prompt mentions field 'order'
+[PASS] prompt mentions field 'title'
+[PASS] prompt mentions field 'description'
+[PASS] prompt forbids 'user_id'
+[PASS] prompt forbids 'email'
+[PASS] prompt forbids 'password'
+[PASS] prompt forbids prose after JSON block
+
+=== 3. service.py ===
+[PASS] generate_roadmap takes a User parameter
+[PASS] generate_roadmap returns RoadmapGenerationResult
+[PASS] top-level allowlist is correct
+[PASS] phase allowlist is correct
+[PASS] malformed JSON rejected
+[PASS] missing JSON block rejected
+[PASS] valid JSON parsed correctly
+[PASS] extra fields silently dropped
+[PASS] invalid duration rejected
+[PASS] RoadmapProviderError exists
+[PASS] RoadmapValidationError exists
+[PASS] _parse_roadmap_reply returns Roadmap
+[PASS] generate_roadmap rejects None user
+[PASS] _build_messages uses build_nova_system_prompt
+[PASS] _build_messages uses ROADMAP_GENERATION_PROMPT
+[PASS] service uses provider_complete
+[PASS] service does NOT import litellm directly
+
+=== SUMMARY ===
+Passed: 42/42
+Failed: 0/42

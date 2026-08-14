@@ -1,0 +1,19 @@
+c:\Users\bhave\GURIQ\backend\_verify_phase242_part1.py:173: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+  from app.modules.users import router as users_router  # noqa: F401
+c:\Users\bhave\GURIQ\backend\_verify_phase242_part1.py:183: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+  from app.modules.onboarding import router as onboarding_router  # noqa: F401
+======================================================================
+Phase 2.4.2 Part 1/3 — Roadmap Persistence Foundation Verification
+======================================================================
+[PASS] imported app.modules.roadmap.models (Roadmap, RoadmapPhase)
+[PASS] metadata tables: ['profiles', 'roadmap_phases', 'roadmaps', 'user_stats', 'users']
+[PASS] Roadmap.user_id -> users.id (ON DELETE CASCADE)
+[PASS] RoadmapPhase.roadmap_id -> roadmaps.id (ON DELETE CASCADE)
+[PASS] Roadmap.user_id is UNIQUE, NOT NULL, INDEXED (1:1 ownership)
+[PASS] DB model can represent Phase 2.4.1 Roadmap (goal, duration_days, summary, phases)
+[PASS] auth, users, ai, onboarding, roadmap modules all import successfully
+[PASS] all expected tables registered: ['onboarding_states', 'profiles', 'roadmap_phases', 'roadmaps', 'user_stats', 'users']
+[PASS] Phase 2.4.1 generate_roadmap(user) signature intact
+======================================================================
+Result: 8/8 checks passed
+======================================================================

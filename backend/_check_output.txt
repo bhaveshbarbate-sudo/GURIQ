@@ -1,0 +1,107 @@
+[DEBUG] Loaded .env from C:\Users\bhave\GURIQ\backend\.env
+[DEBUG] SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] DATABASE_URL='sqlite:///:memory:'
+======================================================================
+Phase 2.5 — Roadmap API / Application Boundary Verification
+======================================================================
+[PASS] imported app.modules.roadmap.router
+[PASS] roadmap router is an APIRouter and is registered in api_router under /roadmap prefix
+[PASS] POST /roadmap and GET /roadmap routes are registered
+[PASS] POST /roadmap and GET /roadmap both depend on get_current_user
+[PASS] POST /roadmap delegates to generate_and_persist_roadmap_for_user; no direct AI/provider calls
+[PASS] GET /roadmap delegates to get_roadmap_for_user; no direct DB queries
+[DEBUG] _make_auth_header: os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: sec_settings.SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: token created, len=141
+[DEBUG decode] secret_key='phase25-test-secret-key-not-for-production', token_first20='eyJhbGciOiJIUzI1NiIs', os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG decode] jwt.decode SUCCESS, payload={'sub': '1', 'iat': 1786309071, 'exp': 1786310871}
+[DEBUG get_current_user] user_id=1, SessionLocal=sessionmaker(class_='Session', bind=Engine(sqlite:///:memory:), autoflush=True, expire_on_commit=True), session=<sqlalchemy.orm.session.Session object at 0x000001A93B9A8690>
+[DEBUG get_current_user] user=<app.modules.users.models.User object at 0x000001A93B9A8A50>
+[FAIL] 7. POST success returns 201
+[DEBUG] _make_auth_header: os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: sec_settings.SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: token created, len=141
+[DEBUG decode] secret_key='phase25-test-secret-key-not-for-production', token_first20='eyJhbGciOiJIUzI1NiIs', os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG decode] jwt.decode SUCCESS, payload={'sub': '1', 'iat': 1786309071, 'exp': 1786310871}
+[DEBUG get_current_user] user_id=1, SessionLocal=sessionmaker(class_='Session', bind=Engine(sqlite:///:memory:), autoflush=True, expire_on_commit=True), session=<sqlalchemy.orm.session.Session object at 0x000001A93B9AAD50>
+[DEBUG get_current_user] user=<app.modules.users.models.User object at 0x000001A93B97A060>
+[FAIL] 8. GET success returns 200
+[DEBUG] _make_auth_header: os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: sec_settings.SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: token created, len=141
+[DEBUG decode] secret_key='phase25-test-secret-key-not-for-production', token_first20='eyJhbGciOiJIUzI1NiIs', os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG decode] jwt.decode SUCCESS, payload={'sub': '1', 'iat': 1786309071, 'exp': 1786310871}
+[DEBUG get_current_user] user_id=1, SessionLocal=sessionmaker(class_='Session', bind=Engine(sqlite:///:memory:), autoflush=True, expire_on_commit=True), session=<sqlalchemy.orm.session.Session object at 0x000001A93B9AB110>
+[DEBUG get_current_user] user=<app.modules.users.models.User object at 0x000001A93B9E55B0>
+[PASS] GET /roadmap returns 404 when no roadmap exists
+[DEBUG] _make_auth_header: os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: sec_settings.SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: token created, len=141
+[DEBUG decode] secret_key='phase25-test-secret-key-not-for-production', token_first20='eyJhbGciOiJIUzI1NiIs', os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG decode] jwt.decode SUCCESS, payload={'sub': '1', 'iat': 1786309071, 'exp': 1786310871}
+[DEBUG get_current_user] user_id=1, SessionLocal=sessionmaker(class_='Session', bind=Engine(sqlite:///:memory:), autoflush=True, expire_on_commit=True), session=<sqlalchemy.orm.session.Session object at 0x000001A93B9A8A50>
+[DEBUG get_current_user] user=<app.modules.users.models.User object at 0x000001A93BA34380>
+[PASS] POST /roadmap returns 422 on RoadmapValidationError
+[DEBUG] _make_auth_header: os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: sec_settings.SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: token created, len=141
+[DEBUG decode] secret_key='phase25-test-secret-key-not-for-production', token_first20='eyJhbGciOiJIUzI1NiIs', os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG decode] jwt.decode SUCCESS, payload={'sub': '1', 'iat': 1786309071, 'exp': 1786310871}
+[DEBUG get_current_user] user_id=1, SessionLocal=sessionmaker(class_='Session', bind=Engine(sqlite:///:memory:), autoflush=True, expire_on_commit=True), session=<sqlalchemy.orm.session.Session object at 0x000001A93B9A9810>
+[DEBUG get_current_user] user=<app.modules.users.models.User object at 0x000001A93BAACC50>
+[FAIL] 11. POST provider error returns 503
+[DEBUG] _make_auth_header: os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: sec_settings.SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: token created, len=141
+[DEBUG decode] secret_key='phase25-test-secret-key-not-for-production', token_first20='eyJhbGciOiJIUzI1NiIs', os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG decode] jwt.decode SUCCESS, payload={'sub': '1', 'iat': 1786309071, 'exp': 1786310871}
+[DEBUG get_current_user] user_id=1, SessionLocal=sessionmaker(class_='Session', bind=Engine(sqlite:///:memory:), autoflush=True, expire_on_commit=True), session=<sqlalchemy.orm.session.Session object at 0x000001A93B907B10>
+[DEBUG get_current_user] user=<app.modules.users.models.User object at 0x000001A93BA7CAA0>
+[FAIL] 12. POST persistence error returns 503
+[DEBUG] _make_auth_header: os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: sec_settings.SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: token created, len=141
+[DEBUG decode] secret_key='phase25-test-secret-key-not-for-production', token_first20='eyJhbGciOiJIUzI1NiIs', os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG decode] jwt.decode SUCCESS, payload={'sub': '1', 'iat': 1786309071, 'exp': 1786310871}
+[DEBUG get_current_user] user_id=1, SessionLocal=sessionmaker(class_='Session', bind=Engine(sqlite:///:memory:), autoflush=True, expire_on_commit=True), session=<sqlalchemy.orm.session.Session object at 0x000001A93B904190>
+[DEBUG get_current_user] user=<app.modules.users.models.User object at 0x000001A93BA51FD0>
+[FAIL] 13. GET persistence error returns 503
+[PASS] POST /roadmap and GET /roadmap return 401 without Bearer token
+[DEBUG decode] secret_key='phase25-test-secret-key-not-for-production', token_first20='not-a-real-jwt', os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG decode] JWTError: JWTError(JWSError('Not enough segments'))
+[DEBUG decode] secret_key='phase25-test-secret-key-not-for-production', token_first20='not-a-real-jwt', os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG decode] JWTError: JWTError(JWSError('Not enough segments'))
+[PASS] POST /roadmap and GET /roadmap return 401 with invalid Bearer token
+[PASS] router NEVER accepts a client-supplied user_id (no path/body/query parameter)
+[PASS] response schemas NEVER expose user_id, id, phases_data, provider metadata, raw AI responses, JWTs, or secrets
+[DEBUG] _make_auth_header: os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: sec_settings.SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG] _make_auth_header: token created, len=141
+[DEBUG decode] secret_key='phase25-test-secret-key-not-for-production', token_first20='eyJhbGciOiJIUzI1NiIs', os.environ SECRET_KEY='phase25-test-secret-key-not-for-production'
+[DEBUG decode] jwt.decode SUCCESS, payload={'sub': '1', 'iat': 1786309071, 'exp': 1786310871}
+[DEBUG get_current_user] user_id=1, SessionLocal=sessionmaker(class_='Session', bind=Engine(sqlite:///:memory:), autoflush=True, expire_on_commit=True), session=<sqlalchemy.orm.session.Session object at 0x000001A93B9AAC10>
+[DEBUG get_current_user] user=<app.modules.users.models.User object at 0x000001A93BA5CE90>
+[FAIL] 18. 1:1 ownership via router
+[PASS] router does NOT call the AI provider directly (no litellm, no providers.complete, no generate_roadmap)
+[PASS] router does NOT perform direct DB persistence (no SessionLocal, no session.*, no save_roadmap_for_user)
+[PASS] router does NOT log API keys, JWTs, passwords, provider raw responses, or personal info
+[PASS] router does NOT expose raw provider exceptions or SQLAlchemy tracebacks/details
+[PASS] router does NOT implement onboarding completion triggers
+[PASS] router does NOT implement background jobs (no Celery, no Redis, no BackgroundTasks)
+[PASS] auth, users, ai, onboarding, roadmap (service, persistence, schemas, models, integration, router) all import successfully
+[PASS] Phase 2.4.1 generate_roadmap(user) signature and errors intact
+[PASS] Phase 2.4.2 Part 2 save_roadmap_for_user(user, ...) and get_roadmap_for_user(user) signatures intact
+[PASS] Phase 2.4.2 Part 3 generate_and_persist_roadmap_for_user(user) signature intact
+[PASS] Roadmap model from Part 1 unchanged (1:1 ownership, JSONB, CASCADE)
+[PASS] response schemas exported from app.modules.roadmap; existing public API preserved
+======================================================================
+Result: 24/30 checks passed
+======================================================================
+
+Failures:
+  - 7. POST success returns 201: expected 201, got 422: {"detail":"Unable to load user profile for roadmap generation."}
+  - 8. GET success returns 200: 
+  - 11. POST provider error returns 503: expected 503, got 422: {"detail":"Unable to load user profile for roadmap generation."}
+  - 12. POST persistence error returns 503: expected 503, got 422: {"detail":"Unable to load user profile for roadmap generation."}
+  - 13. GET persistence error returns 503: expected 503, got 404: {"detail":"No roadmap exists for the authenticated user."}
+  - 18. 1:1 ownership via router: 
