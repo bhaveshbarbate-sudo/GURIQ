@@ -236,7 +236,6 @@ export async function generateRoadmap(): Promise<RoadmapGenerateResponse | Roadm
   // Backend POST /roadmap takes NO body - it generates from user's profile
   return request<RoadmapGenerateResponse | RoadmapResponse>("/api/v1/roadmap", {
     method: "POST",
-    body: JSON.stringify({}),
   });
 }
 
@@ -267,14 +266,12 @@ export async function getTodaysMissions(): Promise<MissionsTodayResponse> {
 
 /**
  * POST /api/v1/missions — asks the backend to generate today's missions.
- * The exact request body is not pinned by the brief; an empty JSON object is
- * safe for FastAPI endpoints whose body parameters are optional.
+ * The backend takes NO body - it generates from user's active roadmap.
  */
-export async function createMission(): Promise<unknown> {
+export async function createMission(): Promise<MissionCreateResponse> {
   // Backend POST /missions takes NO body - it generates from user's active roadmap
-  return request<unknown>("/api/v1/missions", {
+  return request<MissionCreateResponse>("/api/v1/missions", {
     method: "POST",
-    body: JSON.stringify({}),
   });
 }
 
