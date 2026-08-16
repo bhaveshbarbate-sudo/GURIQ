@@ -272,7 +272,7 @@ def post_onboarding_start(
         status.HTTP_409_CONFLICT: {
             "description": "Invalid onboarding state transition.",
         },
-        status.HTTP_422_UNPROCESSABLE_ENTITY: {
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "description": "Validation error in the request body.",
         },
         status.HTTP_503_SERVICE_UNAVAILABLE: {
@@ -368,7 +368,7 @@ def post_onboarding_advance(
                 "generation (defensive guard)."
             ),
         },
-        status.HTTP_422_UNPROCESSABLE_ENTITY: {
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "description": (
                 "Roadmap generation failed because the AI output was "
                 "malformed or required profile data is missing."
@@ -433,7 +433,7 @@ def post_onboarding_complete(
     except RoadmapValidationError as exc:
         logger.warning("Roadmap validation failed during onboarding completion.")
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         )
     except RoadmapProviderError:

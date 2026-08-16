@@ -301,7 +301,7 @@ def get_evaluations_for_attempt(
                 "belong to the authenticated user."
             ),
         },
-        status.HTTP_422_UNPROCESSABLE_ENTITY: {
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "description": "Invalid evaluation_type path parameter.",
         },
         status.HTTP_503_SERVICE_UNAVAILABLE: {
@@ -341,7 +341,7 @@ def get_evaluation_by_type_for_attempt(
     # Step 1: Validate the evaluation_type path parameter.
     if evaluation_type not in EVALUATION_TYPES:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=(
                 f"evaluation_type must be one of "
                 f"{sorted(EVALUATION_TYPES)}."

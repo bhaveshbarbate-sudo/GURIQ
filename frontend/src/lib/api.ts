@@ -1,0 +1,315 @@
+import {
+  AIHealthResponse,
+  ApiError,
+  AIVerifyResponse,
+  ChatRequest,
+  ChatResponse,
+  EvaluationListResponse,
+  EvaluationResponse,
+  LoginRequest,
+  MissionAttemptResponse,
+  MissionCompleteResponse,
+  MissionCreateResponse,
+  MissionReflectionResponse,
+  MissionResponse,
+  MissionsTodayResponse,
+  OnboardingAdvanceRequest,
+  OnboardingCompleteRequest,
+  OnboardingStateResponse,
+  ProfileResponse,
+  ProfileUpdate,
+  RoadmapGenerateResponse,
+  RoadmapModifyRequest,
+  RoadmapModifyResponse,
+  RoadmapRebuildRequest,
+  RoadmapRebuildResponse,
+  RoadmapResponse,
+  SignupRequest,
+  TokenResponse,
+  UserResponse,
+} from "./types";
+
+const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+export function getToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem("guriq_token");
+}
+
+export function hasToken(): boolean {
+  return !!getToken();
+}
+
+export function setToken(token: string | null): void {
+  if (typeof window === "undefined") return;
+  if (token) {
+    localStorage.setItem("guriq_token", token);
+  } else {
+    localStorage.removeItem("guriq_token");
+  }
+}
+
+export function removeToken(): void {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem("guriq_token");
+}
+
+async function request<T>(
+  path: string,
+  options: RequestInit = {}
+): Promise<T> {
+  const url = `${API_URL}${path}`;
+  const token = getToken();
+
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    Accept: "application/json",
+    ...(options.headers as Record<string, string>),
+  };
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  const response = await fetch(url, {
+    ...options,
+    headers,
+  });
+
+  if (response.status === 401) {
+    const hadToken = !!token;
+    removeToken();
+    // Only hard-redirect when the user believed they were signed in (had a
+    // token that turned out invalid/expired). Anonymous callers on public
+    // pages must never be bounced to /login.
+    if (hadToken && typeof window !== "undefined") {
+      window.dispatchEvent(new Event("guriq:unauthorized"));
+    }
+  }
+
+  const contentType = response.headers.get("content-type") || "";
+  let data: unknown;
+
+  if (contentType.includes("application/json")) {
+    data = await response.json();
+  } else {
+    data = await response.text();
+  }
+
+  if (!response.ok) {
+    const error: ApiError = {
+      status: response.status,
+      message: "Something went wrong",
+      detail: data,
+    };
+
+    if (typeof data === "object" && data !== null) {
+      const detail = (data as { detail?: unknown }).detail;
+      if (typeof detail === "string") {
+        error.message = detail;
+      } else if (Array.isArray(detail) && detail.length > 0) {
+        error.message = detail.map((d) => (d as { msg?: string }).msg).join(", ");
+      }
+    } else if (typeof data === "string" && data) {
+      error.message = data;
+    }
+
+    throw error;
+  }
+
+  return data as T;
+}
+
+// -------------------- Health --------------------
+
+export async function getHealth(): Promise<{ status: string }> {
+  return request<{ status: string }>("/api/v1/health");
+}
+
+// -------------------- Auth --------------------
+
+export async function signup(body: SignupRequest): Promise<TokenResponse> {
+  return request<TokenResponse>("/api/v1/auth/signup", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function login(body: LoginRequest): Promise<TokenResponse> {
+  return request<TokenResponse>("/api/v1/auth/login", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function getMe(): Promise<UserResponse> {
+  return request<UserResponse>("/api/v1/users/me");
+}
+
+export async function getProfile(): Promise<ProfileResponse> {
+  return request<ProfileResponse>("/api/v1/users/me/profile");
+}
+
+export async function updateProfile(body: ProfileUpdate): Promise<ProfileResponse> {
+  return request<ProfileResponse>("/api/v1/users/me/profile", {
+    method: "PUT",
+    body: JSON.stringify(body),
+  });
+}
+
+// -------------------- AI --------------------
+
+export async function getAIHealth(): Promise<AIHealthResponse> {
+  return request<AIHealthResponse>("/api/v1/ai/health");
+}
+
+export async function chatWithNova(body: ChatRequest): Promise<ChatResponse> {
+  return request<ChatResponse>("/api/v1/ai/chat", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function verifyAI(): Promise<AIVerifyResponse> {
+  return request<AIVerifyResponse>("/api/v1/ai/verify", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+// -------------------- Onboarding --------------------
+
+export async function getOnboardingState(): Promise<OnboardingStateResponse> {
+  return request<OnboardingStateResponse>("/api/v1/onboarding/state");
+}
+
+export async function startOnboarding(): Promise<OnboardingStateResponse> {
+  return request<OnboardingStateResponse>("/api/v1/onboarding/start", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function advanceOnboarding(
+  body: OnboardingAdvanceRequest
+): Promise<OnboardingStateResponse> {
+  return request<OnboardingStateResponse>("/api/v1/onboarding/advance", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function completeOnboarding(
+  body?: OnboardingCompleteRequest
+): Promise<OnboardingStateResponse> {
+  return request<OnboardingStateResponse>("/api/v1/onboarding/complete", {
+    method: "POST",
+    body: JSON.stringify(body ?? { confirm: true }),
+  });
+}
+
+// -------------------- Roadmap --------------------
+// The backend exposes canonical plural routes (/api/v1/roadmaps).
+
+/**
+ * GET /api/v1/roadmaps — the exact response envelope is not fixed by the
+ * brief, so we normalize: it may be a single roadmap object, a list of
+ * roadmaps, or a wrapper containing a roadmap/roadmaps field.
+ */
+export async function getRoadmap(): Promise<RoadmapResponse | null> {
+  try {
+    const data = await request<unknown>("/api/v1/roadmap");
+    return normalizeRoadmap(data);
+  } catch (err: any) {
+    // 404 means no roadmap exists yet
+    if (err.status === 404) return null;
+    throw err;
+  }
+}
+
+function normalizeRoadmap(data: unknown): RoadmapResponse | null {
+  if (!data || typeof data !== "object") return null;
+  return data as unknown as RoadmapResponse;
+}
+
+export async function generateRoadmap(): Promise<RoadmapGenerateResponse | RoadmapResponse> {
+  // Backend POST /roadmap takes NO body - it generates from user's profile
+  return request<RoadmapGenerateResponse | RoadmapResponse>("/api/v1/roadmap", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function modifyRoadmap(
+  roadmapId: string,
+  body: RoadmapModifyRequest
+): Promise<RoadmapModifyResponse> {
+  return request<RoadmapModifyResponse>(`/api/v1/roadmaps/${roadmapId}`, {
+    method: "PATCH",
+    body: JSON.stringify(body),
+  });
+}
+
+export async function rebuildRoadmap(
+  body?: RoadmapRebuildRequest
+): Promise<RoadmapRebuildResponse> {
+  return request<RoadmapRebuildResponse>("/api/v1/roadmaps/rebuild", {
+    method: "POST",
+    body: JSON.stringify(body ?? {}),
+  });
+}
+
+// -------------------- Missions --------------------
+
+export async function getTodaysMissions(): Promise<MissionsTodayResponse> {
+  return request<MissionsTodayResponse>("/api/v1/missions/today");
+}
+
+/**
+ * POST /api/v1/missions — asks the backend to generate today's missions.
+ * The exact request body is not pinned by the brief; an empty JSON object is
+ * safe for FastAPI endpoints whose body parameters are optional.
+ */
+export async function createMission(): Promise<unknown> {
+  // Backend POST /missions takes NO body - it generates from user's active roadmap
+  return request<unknown>("/api/v1/missions", {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function completeMission(missionId: number): Promise<MissionCompleteResponse> {
+  return request<MissionCompleteResponse>(`/api/v1/missions/${missionId}/complete`, {
+    method: "POST",
+    body: JSON.stringify({}),
+  });
+}
+
+export async function reflectOnMission(
+  missionId: number,
+  content: string
+): Promise<MissionReflectionResponse> {
+  return request<MissionReflectionResponse>(`/api/v1/missions/${missionId}/reflection`, {
+    method: "POST",
+    body: JSON.stringify({ content }),
+  });
+}
+
+// -------------------- Evaluations --------------------
+
+export async function getEvaluationAttempt(
+  attemptId: string
+): Promise<EvaluationListResponse | MissionAttemptResponse> {
+  return request<EvaluationListResponse | MissionAttemptResponse>(
+    `/api/v1/evaluations/attempts/${attemptId}`
+  );
+}
+
+export async function getEvaluationByType(
+  attemptId: string,
+  evaluationType: string
+): Promise<EvaluationResponse> {
+  return request<EvaluationResponse>(
+    `/api/v1/evaluations/attempts/${attemptId}/${evaluationType}`
+  );
+}

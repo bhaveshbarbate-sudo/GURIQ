@@ -32,3 +32,14 @@ Thumbs.db
 
 # Test / generated output
 *_output.txt
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
+
+# Local backups
+frontend_backup/
+
+# TypeScript build cache
+*.tsbuildinfo

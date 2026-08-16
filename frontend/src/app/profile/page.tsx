@@ -1,0 +1,183 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { Textarea } from "@/components/ui/textarea";
+import { ProtectedRoute } from "@/components/protected-route";
+import { getProfile, updateProfile } from "@/lib/api";
+import { useAuth } from "@/lib/auth";
+import { ProfileResponse, ProfileUpdate } from "@/lib/types";
+import { getInitials } from "@/lib/utils";
+import { LogOut, Save, User } from "lucide-react";
+import { useEffect, useState } from "react";
+
+export default function ProfilePage() {
+  return (
+    <ProtectedRoute>
+      <Profile />
+    </ProtectedRoute>
+  );
+}
+
+function Profile() {
+  const { user, logout } = useAuth();
+  const [profile, setProfile] = useState<ProfileResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
+  const [form, setForm] = useState<ProfileUpdate>({});
+
+  async function load() {
+    setLoading(true);
+    try {
+      const data = await getProfile();
+      setProfile(data);
+      setForm({
+        name: data.name,
+        age: data.age,
+        skills: data.skills,
+        interests: data.interests,
+        future_goal: data.future_goal,
+      });
+    } catch (err: any) {
+      // 404 means no profile exists yet - create a default one
+      if (err.status === 404) {
+        const newProfile = await updateProfile({ name: user?.email.split("@")[0] || "Explorer" });
+        setProfile(newProfile);
+      setForm({
+        name: newProfile.name,
+        age: newProfile.age,
+        skills: newProfile.skills,
+        interests: newProfile.interests,
+        future_goal: newProfile.future_goal,
+      });
+      } else {
+        throw err;
+      }
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    load();
+  }, []);
+
+  async function handleSave() {
+    setSaving(true);
+    setSaved(false);
+    try {
+      const data = await updateProfile(form);
+      setProfile(data);
+      setSaved(true);
+      setTimeout(() => setSaved(false), 2000);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (loading) {
+    return (
+      <div className="grid min-h-[50vh] place-items-center">
+        <LoadingSpinner size="lg" label="Loading profile…" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Profile & settings</h1>
+          <p className="text-sm text-slate-500">Manage your account and preferences.</p>
+        </div>
+        <Button variant="danger" onClick={logout} leftIcon={<LogOut size={16} />}>
+          Log out
+        </Button>
+      </header>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center gap-3">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-cyan-100 text-lg font-bold text-emerald-700">
+              {getInitials(profile?.name || user?.email)}
+            </div>
+            <div>
+              <CardTitle>{profile?.name || "Explorer"}</CardTitle>
+              <CardDescription>{user?.email}</CardDescription>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Input
+              label="Name"
+              value={form.name ?? ""}
+              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+            />
+            <Input
+              label="Age"
+              type="number"
+              value={form.age ?? ""}
+              onChange={(e) => setForm((f) => ({ ...f, age: parseInt(e.target.value) || null }))}
+            />
+          </div>
+          <Input
+            label="Future Goal"
+            value={form.future_goal ?? ""}
+            onChange={(e) => setForm((f) => ({ ...f, future_goal: e.target.value }))}
+            placeholder="Your long-term objective"
+          />
+          <Input
+            label="Skills (comma separated)"
+            value={form.skills ?? ""}
+            onChange={(e) =>
+              setForm((f) => ({
+                ...f,
+                skills: e.target.value,
+              }))
+            }
+            placeholder="Python, React, etc."
+          />
+          <Input
+            label="Interests (comma separated)"
+            value={form.interests ?? ""}
+            onChange={(e) =>
+              setForm((f) => ({
+                ...f,
+                interests: e.target.value,
+              }))
+            }
+            placeholder="Design, AI, writing..."
+          />
+
+          <div className="flex items-center gap-3 pt-2">
+            <Button onClick={handleSave} isLoading={saving} leftIcon={<Save size={16} />}>
+              Save changes
+            </Button>
+            {saved && <span className="text-sm text-emerald-700">Saved.</span>}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <User size={18} /> Account
+          </CardTitle>
+          <CardDescription>Basic account information from GURIQ.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-2 text-sm">
+          <p>
+            <span className="text-slate-500">Email:</span> {user?.email}
+          </p>
+          <p>
+            <span className="text-slate-500">User ID:</span> {user?.id}
+          </p>
+        </CardContent>
+      </Card>
+    </div>
+  );
+}

@@ -128,6 +128,7 @@ def _roadmap_to_response(roadmap_orm) -> RoadmapResponse:
     ]
 
     return RoadmapResponse(
+        id=int(roadmap_orm.id),
         goal=str(roadmap_orm.goal),
         duration_days=int(roadmap_orm.duration_days),
         summary=str(roadmap_orm.summary),
@@ -173,7 +174,7 @@ def _roadmap_to_response(roadmap_orm) -> RoadmapResponse:
                 }
             },
         },
-        status.HTTP_422_UNPROCESSABLE_ENTITY: {
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "description": "Roadmap validation failed (malformed AI output or missing profile data).",
         },
         status.HTTP_503_SERVICE_UNAVAILABLE: {
@@ -207,7 +208,7 @@ def post_roadmap(
         # AI output failed validation, or required profile data is missing.
         # Safe to expose the message to the client.
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         )
     except RoadmapProviderError as exc:
@@ -373,7 +374,7 @@ def get_roadmap(
                 "indistinguishable to the client."
             ),
         },
-        status.HTTP_422_UNPROCESSABLE_ENTITY: {
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "description": (
                 "Modification request is invalid (empty, too short, "
                 "too long) or Nova output failed validation."
@@ -436,7 +437,7 @@ def patch_roadmap(
         # Modification request is invalid OR Nova output failed validation.
         # Safe to expose the message to the client.
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         )
     except RoadmapProviderError:
@@ -515,7 +516,7 @@ def patch_roadmap(
                 "No active roadmap exists for the authenticated user."
             ),
         },
-        status.HTTP_422_UNPROCESSABLE_ENTITY: {
+        status.HTTP_422_UNPROCESSABLE_CONTENT: {
             "description": (
                 "Nova output failed validation or required profile data "
                 "is missing."
@@ -570,7 +571,7 @@ def post_roadmap_rebuild(
         # Nova output failed validation, or required profile data is missing.
         # Safe to expose the message to the client.
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail=str(exc),
         )
     except RoadmapProviderError:

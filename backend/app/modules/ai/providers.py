@@ -169,6 +169,11 @@ def _mock_complete(
     Echoes a helpful placeholder so the system is testable end-to-end
     without making external calls or requiring API keys.
 
+    For roadmap generation/modification requests, returns a valid
+    fenced JSON block so the roadmap parser can succeed.
+    For mission generation requests, returns a valid fenced JSON block
+    so the mission parser can succeed.
+
     Args:
         messages: The assembled message list (system + history + user).
         config: The provider configuration.
@@ -182,11 +187,85 @@ def _mock_complete(
             last_user = str(m.get("content", ""))
             break
 
-    reply = (
-        "Nova is initialized and ready. "
-        f"(mock provider, model={config.model}) "
-        f"You said: {last_user[:200]}"
-    )
+    # Detect roadmap generation request
+    is_roadmap_generation = "generate my personalized learning roadmap" in last_user.lower()
+    # Detect roadmap modification request
+    is_roadmap_modification = "produce my updated roadmap" in last_user.lower()
+    # Detect mission generation request
+    is_mission_generation = "generate my daily mission set" in last_user.lower()
+
+    if is_roadmap_generation or is_roadmap_modification:
+        # Return a valid fenced JSON block for roadmap parsing
+        import json
+        mock_roadmap = {
+            "goal": "Learn Python programming fundamentals",
+            "duration_days": 30,
+            "summary": "A structured 30-day plan to master Python basics including variables, control flow, functions, and data structures.",
+            "phases": [
+                {
+                    "order": 1,
+                    "title": "Python Basics",
+                    "description": "Learn variables, data types, basic operators, and simple input/output operations."
+                },
+                {
+                    "order": 2,
+                    "title": "Control Flow",
+                    "description": "Master if/else statements, loops (for, while), and conditional logic."
+                },
+                {
+                    "order": 3,
+                    "title": "Functions",
+                    "description": "Understand function definition, parameters, return values, and scope."
+                },
+                {
+                    "order": 4,
+                    "title": "Data Structures",
+                    "description": "Work with lists, dictionaries, sets, and tuples for data organization."
+                }
+            ]
+        }
+        reply = (
+            "Nova is initialized and ready. "
+            f"(mock provider, model={config.model}) "
+            "Here is your personalized learning roadmap:\n\n"
+            f"```json\n{json.dumps(mock_roadmap, indent=2)}\n```"
+        )
+    elif is_mission_generation:
+        # Return a valid fenced JSON block for mission parsing
+        import json
+        mock_missions = {
+            "missions": [
+                {
+                    "milestone_index": 1,
+                    "mission_type": "learn",
+                    "difficulty": "beginner",
+                    "title": "Learn Python Variables",
+                    "description": "Read about Python variables, data types, and basic operators. Complete the exercises in the Python basics tutorial.",
+                    "rationale": "This mission advances milestone 1 (Python Basics) by building foundational knowledge of variables and data types."
+                },
+                {
+                    "milestone_index": 1,
+                    "mission_type": "practice",
+                    "difficulty": "beginner",
+                    "title": "Practice Variable Assignment",
+                    "description": "Write a Python script that declares variables of different types (int, float, string, boolean) and prints them.",
+                    "rationale": "This mission reinforces milestone 1 (Python Basics) through hands-on practice with variable assignment."
+                }
+            ]
+        }
+        reply = (
+            "Nova is initialized and ready. "
+            f"(mock provider, model={config.model}) "
+            "Here is your daily mission set:\n\n"
+            f"```json\n{json.dumps(mock_missions, indent=2)}\n```"
+        )
+    else:
+        reply = (
+            "Nova is initialized and ready. "
+            f"(mock provider, model={config.model}) "
+            f"You said: {last_user[:200]}"
+        )
+
     return ProviderResult(
         content=reply,
         provider="mock",
