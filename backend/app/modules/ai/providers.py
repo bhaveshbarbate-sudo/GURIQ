@@ -316,6 +316,34 @@ def _classify_litellm_error(exc: Exception) -> ProviderError:
     return ProviderError("AI provider call failed.")
 
 
+def _normalize_model_for_provider(provider: str, model: str) -> str:
+    """
+    Normalize the model identifier for the given provider.
+
+    LiteLLM expects model identifiers in the format "provider/model-name".
+    For some providers (like Groq), the configured model may not include
+    the provider prefix, so we add it here.
+
+    Args:
+        provider: The provider name (e.g., "groq", "openai", "anthropic").
+        model: The configured model name (e.g., "openai/gpt-oss-120b", "gpt-4o-mini").
+
+    Returns:
+        The normalized model identifier for LiteLLM.
+    """
+    provider_lower = provider.lower().strip()
+    model_stripped = model.strip()
+
+    # For Groq, ensure the model is prefixed with "groq/" unless it already is.
+    if provider_lower == "groq":
+        if not model_stripped.startswith("groq/"):
+            return f"groq/{model_stripped}"
+        return model_stripped
+
+    # For other providers, preserve existing behavior (model as-is).
+    return model_stripped
+
+
 def _litellm_complete(
     messages: List[dict],
     config: ProviderConfig,
@@ -343,9 +371,12 @@ def _litellm_complete(
             "LiteLLM is not installed. Install 'litellm' or set AI_PROVIDER=mock."
         )
 
+    # Normalize the model identifier for the provider (e.g., add "groq/" prefix for Groq).
+    litellm_model = _normalize_model_for_provider(config.provider, config.model)
+
     try:
         response = litellm.completion(
-            model=config.model,
+            model=litellm_model,
             messages=messages,
             temperature=config.temperature,
             max_tokens=config.max_tokens,
@@ -463,7 +494,7 @@ def verify_real_provider(
         provider=cfg.provider,
         model=cfg.model,
         temperature=0.0,
-        max_tokens=5,
+        max_tokens=50,
         timeout_seconds=cfg.timeout_seconds,
     )
 
