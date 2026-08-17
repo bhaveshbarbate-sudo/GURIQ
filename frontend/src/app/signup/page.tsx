@@ -30,7 +30,7 @@ export default function SignupPage() {
     setError(null);
     setIsLoading(true);
     try {
-      await signup(email, password);
+      await signup(email, password, fullName);
       const dest = await routeAfterAuth();
       router.push(dest);
     } catch (err) {

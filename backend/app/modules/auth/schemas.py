@@ -19,6 +19,7 @@ class SignupRequest(BaseModel):
 
     email: EmailStr = Field(..., description="User's email address.")
     password: str = Field(..., min_length=8, description="User's plaintext password (never stored or returned).")
+    full_name: str | None = Field(default=None, max_length=100, description="User's full name.")
 
 
 class LoginRequest(BaseModel):

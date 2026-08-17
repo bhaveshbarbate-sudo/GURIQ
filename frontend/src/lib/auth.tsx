@@ -10,7 +10,7 @@ interface AuthContextValue {
   user: UserResponse | null;
   status: AuthStatus;
   login: (email: string, password: string) => Promise<void>;
-  signup: (email: string, password: string) => Promise<void>;
+  signup: (email: string, password: string, fullName?: string) => Promise<void>;
   logout: () => void;
   refresh: () => Promise<void>;
 }
@@ -76,8 +76,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 
   const handleSignup = useCallback(
-    async (email: string, password: string) => {
-      const response = await signup({ email, password });
+    async (email: string, password: string, fullName?: string) => {
+      const response = await signup({ email, password, full_name: fullName });
       setToken(response.access_token);
       await refresh();
     },

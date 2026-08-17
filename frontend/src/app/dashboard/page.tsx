@@ -250,12 +250,10 @@ function timeOfDay(): string {
 }
 
 function nextMilestone(roadmap: RoadmapResponse | null): { title: string } | null {
-  if (!roadmap?.phases) return null;
-  for (const phase of roadmap.phases) {
-    if (!phase.tasks) continue;
-    for (const task of phase.tasks) {
-      if (task.status !== "completed") return { title: task.title || "Next task" };
-    }
-  }
-  return null;
+  if (!roadmap?.phases || roadmap.phases.length === 0) return null;
+  // Since there are no tasks in the current backend schema,
+  // we treat the first phase as the next milestone for now.
+  // In a real scenario, we might track phase completion status.
+  const nextPhase = roadmap.phases[0];
+  return { title: nextPhase.title || "Next phase" };
 }

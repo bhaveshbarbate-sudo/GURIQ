@@ -31,7 +31,7 @@ from app.core.security import (
     verify_password,
 )
 from app.database.session import SessionLocal
-from app.modules.users.models import User
+from app.modules.users.models import User, Profile
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +104,7 @@ class EmailAlreadyRegisteredError(Exception):
     """Raised when attempting to sign up with an email that already exists."""
 
 
-def create_user(email: str, password: str) -> User:
+def create_user(email: str, password: str, full_name: Optional[str] = None) -> User:
     """
     Create a new user for signup.
 
@@ -112,6 +112,7 @@ def create_user(email: str, password: str) -> User:
     - Validates that the email is not already registered.
     - Hashes the plaintext password using the existing security utility.
     - Creates a User SQLAlchemy object and persists it.
+    - Optionally creates a Profile for the user with the given full_name.
     - Does NOT store plaintext passwords.
     - Rolls back the transaction on commit failure.
     - Translates database-level unique-constraint violations into
@@ -120,6 +121,7 @@ def create_user(email: str, password: str) -> User:
     Args:
         email: The user's email address.
         password: The user's plaintext password.
+        full_name: The user's full name (optional).
 
     Returns:
         The newly created User object (persisted in the database).
@@ -148,6 +150,15 @@ def create_user(email: str, password: str) -> User:
             password_hash=password_hash,
         )
         session.add(user)
+        session.flush()  # Get user ID
+
+        # Create initial profile
+        profile = Profile(
+            user_id=user.id,
+            name=full_name,
+        )
+        session.add(profile)
+
         try:
             session.commit()
         except IntegrityError:

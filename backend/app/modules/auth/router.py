@@ -52,7 +52,11 @@ def signup(payload: SignupRequest) -> TokenResponse:
     No password, password_hash, or database internals are ever returned.
     """
     try:
-        user = create_user(email=payload.email, password=payload.password)
+        user = create_user(
+            email=payload.email,
+            password=payload.password,
+            full_name=payload.full_name,
+        )
     except EmailAlreadyRegisteredError:
         # Domain-level duplicate. Do not leak DB internals.
         raise HTTPException(
