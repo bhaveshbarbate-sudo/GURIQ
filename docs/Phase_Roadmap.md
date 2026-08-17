@@ -1857,6 +1857,34 @@ The HTTP boundary uses Pydantic response models that exclude internal fields:
 
 Phase 2.9b is verified by `backend/_verify_phase29b.py` (38 tests, all passing). The full regression suite (Phase 2.9a, 2.8, 2.7, 2.6, 2.5, 2.4.2, 2.4.1) is preserved (282/282 tests passing). Phase 2.1, 2.2, and 2.3 verification scripts have a pre-existing SQLite/JSONB compatibility issue that is unrelated to Phase 2.9b.
 
+# Phase 2.9c — Nova AI Evaluation Foundation
+
+**STATUS: COMPLETE**
+
+## Objective
+
+Nova AI Evaluation Foundation should correctly support AI evaluation of mission attempts/reflections while preserving the existing Mission Lifecycle architecture.
+
+## Implemented Components
+
+- **AIEvaluation Data Model**: Dedicated table for persisting AI evaluations with `PENDING`, `COMPLETED`, and `FAILED` states.
+- **Evaluation Service**: Synchronous service for calling Nova AI to evaluate attempt quality and reflection quality.
+- **Evaluation Integration**: Thin layer triggering evaluations after mission completion and reflection submission.
+- **Evaluation Router**: New API endpoints for retrieving evaluations:
+  - `GET /api/v1/evaluations/attempts/{attempt_id}`
+  - `GET /api/v1/evaluations/attempts/{attempt_id}/{evaluation_type}`
+- **Failure Isolation**: Evaluation failures are caught and logged without rolling back mission completion or reflection persistence.
+- **Idempotency**: Evaluations are only performed once per attempt/type; subsequent calls return the existing result.
+
+## API Boundary
+
+- `GET /api/v1/evaluations/attempts/{attempt_id}` — List all successful evaluations for a mission attempt.
+- `GET /api/v1/evaluations/attempts/{attempt_id}/{evaluation_type}` — Get a specific evaluation by type (`ATTEMPT_QUALITY` or `REFLECTION_QUALITY`).
+
+## Verification
+
+Phase 2.9c is verified by `backend/_verify_phase29c.py` (72/72 checks PASS). The verification covers persistence, service logic, triggers, failure isolation, ownership checks, and regression tests for Phase 2.8, 2.9a, and 2.9b.
+
 ---
 
 # End of Document

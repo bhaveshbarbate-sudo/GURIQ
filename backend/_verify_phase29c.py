@@ -2391,6 +2391,11 @@ def t68_phase29a_post_missions_remains_functional() -> None:
     from app.modules.ai import providers as ai_providers
     original_complete = ai_providers.complete
     ai_providers.complete = _mock_ai_provider_success()
+    # We also need to mock os.getenv to return AI_PROVIDER=mock so the
+    # provider doesn't try to call real LiteLLM if keys are present.
+    import os
+    old_provider = os.getenv("AI_PROVIDER")
+    os.environ["AI_PROVIDER"] = "mock"
     try:
         resp = client.post(
             "/missions",
@@ -2398,7 +2403,12 @@ def t68_phase29a_post_missions_remains_functional() -> None:
         )
     finally:
         ai_providers.complete = original_complete
-    assert resp.status_code == 200, f"expected 200, got {resp.status_code}: {resp.text}"
+        if old_provider is not None:
+            os.environ["AI_PROVIDER"] = old_provider
+        else:
+            del os.environ["AI_PROVIDER"]
+    # POST /missions returns 201 CREATED
+    assert resp.status_code == 201, f"expected 201, got {resp.status_code}: {resp.text}"
 def t69_phase29a_get_missions_today_remains_functional() -> None:
     """Phase 2.9a GET /missions/today must remain functional (regression)."""
     from fastapi.testclient import TestClient
@@ -2464,11 +2474,28 @@ def t72_phase28_patch_roadmap_remains_functional() -> None:
     client = TestClient(app)
     # Seed a user profile for the test
     _seed_user_profile(TestSession, user_id)
-    resp = client.patch(
-        f"/roadmaps/{roadmap_id}",
-        json={"modification_request": "Make phase 2 focus on TypeScript instead of JavaScript."},
-        headers=_make_auth_header(user_id),
-    )
+
+    # Mock the AI provider to return a valid roadmap JSON block
+    from app.modules.ai import providers as ai_providers
+    original_complete = ai_providers.complete
+    ai_providers.complete = _mock_ai_provider_success()
+    import os
+    old_provider = os.getenv("AI_PROVIDER")
+    os.environ["AI_PROVIDER"] = "mock"
+
+    try:
+        resp = client.patch(
+            f"/roadmaps/{roadmap_id}",
+            json={"modification_request": "Make phase 2 focus on TypeScript instead of JavaScript."},
+            headers=_make_auth_header(user_id),
+        )
+    finally:
+        ai_providers.complete = original_complete
+        if old_provider is not None:
+            os.environ["AI_PROVIDER"] = old_provider
+        else:
+            del os.environ["AI_PROVIDER"]
+
     assert resp.status_code == 200, f"expected 200, got {resp.status_code}: {resp.text}"
 # ---------------------------------------------------------------------------
 # Main
