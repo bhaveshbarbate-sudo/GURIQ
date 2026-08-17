@@ -42,10 +42,13 @@ function Progress() {
 
   const phaseStats = useMemo(() => {
     if (!roadmap?.phases) return [];
-    return roadmap.phases.map((phase) => {
-      const total = phase.tasks?.length ?? 0;
-      const done = phase.tasks?.filter((t: any) => t.status === "completed").length ?? 0;
-      return { title: phase.title, total, done, progress: total > 0 ? (done / total) * 100 : 0 };
+    return roadmap.phases.map((phase, index) => {
+      // Backend RoadmapPhaseResponse does not include tasks.
+      // Use phase status if available, otherwise infer from order (first phase = in progress).
+      const isCompleted = phase.status === "completed";
+      const isCurrent = !isCompleted && index === 0;
+      const progress = isCompleted ? 100 : isCurrent ? 25 : 0; // placeholder progress
+      return { title: phase.title, total: 0, done: 0, progress };
     });
   }, [roadmap]);
 

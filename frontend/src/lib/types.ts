@@ -17,6 +17,7 @@ export interface LoginRequest {
 export interface SignupRequest {
   email: string;
   password: string;
+  full_name?: string | null;
 }
 
 export interface UserResponse {
@@ -123,7 +124,6 @@ export interface RoadmapPhaseResponse {
   order?: number;
   duration_days?: number;
   status?: string;
-  tasks?: RoadmapTaskResponse[] | null;
 }
 
 export interface RoadmapMilestone {

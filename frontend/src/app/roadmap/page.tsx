@@ -178,28 +178,8 @@ function Roadmap() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="text-xs text-slate-500">Duration: {phase.duration_days} days</div>
-              {(phase.tasks ?? []).length > 0 && (
-                <div className="space-y-2">
-                  {phase.tasks?.map((task: any, tIdx) => (
-                    <div
-                      key={tIdx}
-                      className="flex items-start gap-3 rounded-xl bg-slate-50/70 p-3"
-                    >
-                      {task.status === "completed" ? (
-                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
-                      ) : (
-                        <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
-                      )}
-                      <div className="flex-1">
-                        <p className={`text-sm font-medium ${task.status === "completed" ? "text-slate-500 line-through" : "text-slate-900"}`}>
-                          {task.title}
-                        </p>
-                        {task.description && <p className="text-xs text-slate-500">{task.description}</p>}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+              {/* Backend RoadmapPhaseResponse does not include tasks.
+                  Task-level detail will be added when backend supports it. */}
             </CardContent>
           </Card>
         ))}
