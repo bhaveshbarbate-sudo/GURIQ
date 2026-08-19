@@ -1,13 +1,16 @@
 import os
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()
+# Load .env from the backend directory (parent of app directory)
+backend_dir = Path(__file__).parent.parent
+load_dotenv(backend_dir / ".env")
 
 
 class Settings:
     DEBUG: bool = os.getenv("DEBUG", "False").lower() in ["true", "1", "t"]
-    DATABASE_URL: str = os.getenv("DATABASE_URL")
-    SECRET_KEY: str = os.getenv("SECRET_KEY")
+    DATABASE_URL: str = os.getenv("DATABASE_URL", "sqlite:///./guriq.db")
+    SECRET_KEY: str = os.getenv("SECRET_KEY", "dev-secret-key-change-in-production")
 
     # AI / Nova configuration. Provider keys (OPENAI_API_KEY, etc.)
     # are read directly by LiteLLM from the environment and are NOT

@@ -5,12 +5,12 @@ Service-layer orchestration for the AI module.
 
 Responsibilities:
 - Load user context.
-- Retrieve / create conversation memory.
+- Retrieve / create conversation memory (database-backed).
 - Detect whether the conversation is the authenticated user's
   onboarding conversation and, if so, load onboarding context.
 - Assemble the message list via the reasoning layer.
 - Call the provider via the providers module.
-- Persist the exchange back into memory.
+- Persist the exchange back into database.
 - Return a structured result to the router.
 
 This module does NOT:
@@ -29,9 +29,14 @@ import logging
 from dataclasses import dataclass
 from typing import Optional
 
+from app.core.dependencies import get_db
 from app.modules.ai.context import load_user_context
 from app.modules.ai import extraction
-from app.modules.ai.memory import memory
+from app.modules.ai.persistence import (
+    append_message,
+    get_conversation_messages,
+    get_or_create_conversation,
+)
 from app.modules.ai.providers import (
     ProviderError,
     complete as provider_complete,
@@ -123,10 +128,10 @@ def chat(user: User, message: str, conversation_id: Optional[str] = None) -> Cha
 
     Flow:
       1. Load user context (profile-based personalization).
-      2. Resolve or create a conversation ID.
+      2. Resolve or create a conversation ID (database-backed).
       3. Resolve onboarding context (if the conversation is the user's
          own onboarding conversation).
-      4. Retrieve prior history from memory.
+      4. Retrieve prior history from database.
       5. Assemble the message list (system + history + user).
       6. Call the provider.
       6.5. Onboarding signal extraction (Phase 2.2) — only when this
@@ -135,7 +140,7 @@ def chat(user: User, message: str, conversation_id: Optional[str] = None) -> Cha
            is the user's own onboarding conversation. Evaluates whether
            the current stage has gathered sufficient information and,
            if so, advances the existing onboarding state machine.
-      7. Persist the exchange in memory.
+      7. Persist the exchange in database.
       8. Return the outcome.
 
     Args:
@@ -155,88 +160,101 @@ def chat(user: User, message: str, conversation_id: Optional[str] = None) -> Cha
     if not isinstance(message, str) or message.strip() == "":
         raise ValueError("message must be a non-empty string.")
 
-    # 1. User context.
-    user_context = load_user_context(user)
+    # Get database session
+    db = next(get_db())
 
-    # 2. Conversation ID.
-    if conversation_id:
-        if not isinstance(conversation_id, str) or conversation_id == "":
-            raise ValueError("conversation_id must be a non-empty string when provided.")
-        conv_id = conversation_id
-    else:
-        conv_id = memory.new_conversation_id()
-
-    # 3. Onboarding context (only when the conversation matches the
-    #    authenticated user's own onboarding conversation).
-    onboarding = _resolve_onboarding_context(user, conv_id)
-
-    # 4. History.
-    history = memory.get(conv_id) or []
-
-    # 5. Assemble messages.
-    messages = assemble_messages(
-        user_context=user_context,
-        history=history,
-        user_message=message,
-        onboarding=onboarding,
-    )
-
-    # 6. Provider call.
     try:
-        result = provider_complete(messages)
-    except ProviderError as exc:
-        raise AIServiceError(str(exc)) from exc
-    except ValueError as exc:
-        raise AIServiceError(str(exc)) from exc
+        # 1. User context.
+        user_context = load_user_context(user)
 
-    # 6.5. Onboarding signal extraction (Phase 2.2).
-    # Only runs when this conversation is the authenticated user's own
-    # onboarding conversation (ownership gate enforced above). The
-    # extraction module is fully defensive: any error is caught and
-    # logged, and the chat flow always succeeds. The cleaned reply
-    # (with the JSON block stripped) is what we persist and return.
-    reply_text = result.content
-    if onboarding and onboarding.is_onboarding:
+        # 2. Conversation ID (database-backed).
+        # Convert string conversation_id to int if provided
+        conv_id_int = None
+        if conversation_id:
+            if not isinstance(conversation_id, str) or conversation_id == "":
+                raise ValueError("conversation_id must be a non-empty string when provided.")
+            try:
+                conv_id_int = int(conversation_id)
+            except ValueError:
+                raise ValueError("conversation_id must be a valid integer.")
+
+        conversation = get_or_create_conversation(db, user, conv_id_int)
+        conv_id = str(conversation.id)
+
+        # 3. Onboarding context (only when the conversation matches the
+        #    authenticated user's own onboarding conversation).
+        onboarding = _resolve_onboarding_context(user, conv_id)
+
+        # 4. History from database.
+        history_messages = get_conversation_messages(db, user, conversation.id)
+        history = [{"role": m.role, "content": m.content} for m in history_messages]
+
+        # 5. Assemble messages.
+        messages = assemble_messages(
+            user_context=user_context,
+            history=history,
+            user_message=message,
+            onboarding=onboarding,
+        )
+
+        # 6. Provider call.
         try:
-            _signals, reply_text = extraction.extract_and_apply(
-                user=user,
-                reply=result.content,
-            )
-        except Exception:
-            # Defensive: extraction must never break the chat flow.
-            logger.warning("Unexpected error during onboarding signal extraction.")
-            reply_text = result.content
+            result = provider_complete(messages)
+        except ProviderError as exc:
+            raise AIServiceError(str(exc)) from exc
+        except ValueError as exc:
+            raise AIServiceError(str(exc)) from exc
 
-        # 6.6. Onboarding stage intelligence (Phase 2.3).
-        # Only runs when this conversation is the authenticated user's
-        # own onboarding conversation. The intelligence module reads
-        # the user's Profile (populated by extraction above) and, if
-        # the current stage has gathered sufficient information,
-        # advances the existing onboarding state machine via the
-        # existing onboarding service. It is fully defensive: any
-        # error is caught and logged, and the chat flow always
-        # succeeds. The state machine is never corrupted by an
-        # intelligence failure.
+        # 6.5. Onboarding signal extraction (Phase 2.2).
+        # Only runs when this conversation is the authenticated user's own
+        # onboarding conversation (ownership gate enforced above). The
+        # extraction module is fully defensive: any error is caught and
+        # logged, and the chat flow always succeeds. The cleaned reply
+        # (with the JSON block stripped) is what we persist and return.
+        reply_text = result.content
+        if onboarding and onboarding.is_onboarding:
+            try:
+                _signals, reply_text = extraction.extract_and_apply(
+                    user=user,
+                    reply=result.content,
+                )
+            except Exception:
+                # Defensive: extraction must never break the chat flow.
+                logger.warning("Unexpected error during onboarding signal extraction.")
+                reply_text = result.content
+
+            # 6.6. Onboarding stage intelligence (Phase 2.3).
+            # Only runs when this conversation is the authenticated user's
+            # own onboarding conversation. The intelligence module reads
+            # the user's Profile (populated by extraction above) and, if
+            # the current stage has gathered sufficient information,
+            # advances the existing onboarding state machine via the
+            # existing onboarding service. It is fully defensive: any
+            # error is caught and logged, and the chat flow always
+            # succeeds. The state machine is never corrupted by an
+            # intelligence failure.
+            try:
+                intelligence.evaluate_and_advance(user)
+            except Exception:
+                logger.warning("Unexpected error during onboarding intelligence.")
+
+        # 7. Persist exchange in database.
         try:
-            intelligence.evaluate_and_advance(user)
+            append_message(db, user, conversation.id, "user", message)
+            append_message(db, user, conversation.id, "assistant", reply_text)
         except Exception:
-            logger.warning("Unexpected error during onboarding intelligence.")
+            # Database write failures should not break the response.
+            logger.warning("Failed to persist AI conversation to database.")
 
-    # 7. Persist exchange.
-    try:
-        memory.append(conv_id, "user", message)
-        memory.append(conv_id, "assistant", reply_text)
-    except ValueError:
-        # Memory write failures should not break the response.
-        logger.warning("Failed to persist AI conversation to memory.")
-
-    # 8. Return outcome.
-    return ChatOutcome(
-        conversation_id=conv_id,
-        reply=reply_text,
-        provider=result.provider,
-        model=result.model,
-    )
+        # 8. Return outcome.
+        return ChatOutcome(
+            conversation_id=conv_id,
+            reply=reply_text,
+            provider=result.provider,
+            model=result.model,
+        )
+    finally:
+        db.close()
 
 
 def is_nova_ready() -> bool:
@@ -245,14 +263,17 @@ def is_nova_ready() -> bool:
 
     Nova is considered ready when:
     - The provider config can be loaded.
-    - The memory module is importable and initialized.
+    - The database is accessible.
 
     Returns:
         True if Nova is ready.
     """
     try:
         get_config()
-        _ = memory.size()
+        db = next(get_db())
+        from sqlalchemy import text
+        db.execute(text("SELECT 1"))
+        db.close()
         return True
     except Exception:
         return False

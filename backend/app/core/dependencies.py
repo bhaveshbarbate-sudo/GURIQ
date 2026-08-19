@@ -6,6 +6,7 @@ Provides shared, reusable FastAPI dependencies used across the API.
 Currently exposes:
 - get_current_user  ->  authenticates a request via a Bearer JWT and
                         returns the corresponding User from the database.
+- get_db            ->  provides a database session for request scope.
 
 Design notes:
 - JWT cryptographic logic (signing, verification, decoding) lives in
@@ -21,6 +22,7 @@ Design notes:
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
+from typing import Generator
 
 from app.core.security import decode_access_token
 from app.database.session import SessionLocal
@@ -144,3 +146,23 @@ def get_current_user(
         raise _unauthorized()
 
     return user
+
+
+# ---------------------------------------------------------------------------
+# Public dependency: get_db
+# ---------------------------------------------------------------------------
+
+def get_db() -> Generator[Session, None, None]:
+    """
+    FastAPI dependency that provides a database session for the request scope.
+
+    The session is automatically closed after the request completes.
+
+    Yields:
+        A SQLAlchemy Session object.
+    """
+    session = SessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()

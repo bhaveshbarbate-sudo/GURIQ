@@ -4,6 +4,8 @@ import {
   AIVerifyResponse,
   ChatRequest,
   ChatResponse,
+  Conversation,
+  ConversationDetail,
   EvaluationListResponse,
   EvaluationResponse,
   LoginRequest,
@@ -177,6 +179,29 @@ export async function verifyAI(): Promise<AIVerifyResponse> {
   });
 }
 
+// -------------------- AI Conversations --------------------
+
+export async function getConversations(limit: number = 50): Promise<Conversation[]> {
+  return request<Conversation[]>(`/api/v1/ai/conversations?limit=${limit}`);
+}
+
+export async function getConversation(conversationId: number): Promise<ConversationDetail> {
+  return request<ConversationDetail>(`/api/v1/ai/conversations/${conversationId}`);
+}
+
+export async function updateConversationTitle(conversationId: number, title: string): Promise<Conversation> {
+  return request<Conversation>(`/api/v1/ai/conversations/${conversationId}`, {
+    method: "PATCH",
+    body: JSON.stringify({ title }),
+  });
+}
+
+export async function deleteConversation(conversationId: number): Promise<{ success: boolean }> {
+  return request<{ success: boolean }>(`/api/v1/ai/conversations/${conversationId}`, {
+    method: "DELETE",
+  });
+}
+
 // -------------------- Onboarding --------------------
 
 export async function getOnboardingState(): Promise<OnboardingStateResponse> {
@@ -270,8 +295,10 @@ export async function getTodaysMissions(): Promise<MissionsTodayResponse> {
  */
 export async function createMission(): Promise<MissionCreateResponse> {
   // Backend POST /missions takes NO body - it generates from user's active roadmap
+  // Note: Backend might expose this at /api/v1/missions or /api/v1/missions/
   return request<MissionCreateResponse>("/api/v1/missions", {
     method: "POST",
+    body: JSON.stringify({}),
   });
 }
 

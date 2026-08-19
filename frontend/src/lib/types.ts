@@ -49,47 +49,65 @@ export interface ProfileUpdate {
 
 export interface AIHealthResponse {
   status: string;
-  healthy: boolean;
-  detail?: string | null;
+  mode: string;
+  provider: string;
+  model: string;
+  credentials_configured: boolean;
+  nova_ready: boolean;
 }
 
 export interface ChatRequest {
   message: string;
-  context?: Record<string, unknown> | null;
+  conversation_id?: string | null;
 }
 
 export interface ChatResponse {
+  conversation_id: string;
   reply: string;
-  message_id?: string;
-  created_at?: string;
-  metadata?: Record<string, unknown> | null;
+  provider: string;
+  model: string;
 }
 
 export interface AIVerifyResponse {
-  verified: boolean;
-  detail?: string | null;
+  status: string;
+  mode: string;
+  provider: string;
+  model: string;
+  reply?: string | null;
+  error?: string | null;
+}
+
+export interface Conversation {
+  id: number;
+  title?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
+}
+
+export interface ConversationDetail extends Conversation {
+  messages: Message[];
+}
+
+export interface Message {
+  id: string | number;
+  role: "user" | "assistant";
+  content: string;
+  created_at?: string | null;
 }
 
 // -------------------- Onboarding --------------------
 
 export interface OnboardingStateResponse {
-  started: boolean;
-  completed: boolean;
-  current_step?: string | null;
-  current_step_index?: number;
-  total_steps?: number;
-  data?: Record<string, unknown> | null;
-  messages?: OnboardingMessage[] | null;
-}
-
-export interface OnboardingMessage {
-  role: "nova" | "user";
-  content: string;
-  created_at?: string;
+  status: "not_started" | "in_progress" | "completed";
+  current_stage?: "identity" | "goal" | "learning_profile" | null;
+  conversation_id?: string | null;
+  started_at?: string | null;
+  completed_at?: string | null;
+  updated_at: string;
 }
 
 export interface OnboardingAdvanceRequest {
-  answer?: Record<string, unknown> | string | null;
+  stage?: "identity" | "goal" | "learning_profile" | null;
 }
 
 export interface OnboardingCompleteRequest {
@@ -148,10 +166,7 @@ export interface RoadmapGenerateResponse {
 }
 
 export interface RoadmapModifyRequest {
-  title?: string | null;
-  description?: string | null;
-  goal?: string | null;
-  phases?: RoadmapPhaseResponse[] | null;
+  modification_request: string;
 }
 
 export interface RoadmapModifyResponse {
@@ -161,8 +176,6 @@ export interface RoadmapModifyResponse {
 
 export interface RoadmapRebuildRequest {
   reason?: string | null;
-  feedback?: string | null;
-  keep_completed?: boolean;
 }
 
 export interface RoadmapRebuildResponse {

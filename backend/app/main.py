@@ -33,6 +33,7 @@ from .modules.roadmap import models as roadmap_models
 from .modules.missions import models as missions_models
 from .modules.onboarding import models as onboarding_models
 from .modules.evaluations import models as evaluations_models
+from .modules.ai import models as ai_models
 
 # Create all tables in the database
 Base.metadata.create_all(engine)

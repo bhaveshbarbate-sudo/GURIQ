@@ -4,10 +4,13 @@ AI Router
 API endpoints for the AI module.
 
 Endpoints:
-- GET  /ai/health   -> AI module health (no auth). Does NOT call the provider.
-- POST /ai/chat     -> Send a message to Nova (auth required).
-- POST /ai/verify   -> Verify real-provider connectivity (auth required).
-                        Makes a tiny probe call to the configured real provider.
+- GET  /ai/health           -> AI module health (no auth). Does NOT call the provider.
+- POST /ai/chat             -> Send a message to Nova (auth required).
+- POST /ai/verify           -> Verify real-provider connectivity (auth required).
+- GET  /ai/conversations    -> List user's conversations (auth required).
+- GET  /ai/conversations/{id} -> Get a conversation with messages (auth required).
+- PATCH /ai/conversations/{id} -> Update conversation title (auth required).
+- DELETE /ai/conversations/{id} -> Delete a conversation (auth required).
 
 All authenticated endpoints use the existing get_current_user dependency.
 No client-supplied user_id is ever accepted.
@@ -17,9 +20,16 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, status
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, get_db
+from app.modules.ai.persistence import (
+    delete_conversation,
+    get_conversation,
+    get_conversation_messages,
+    get_user_conversations,
+    update_conversation_title,
+)
 from app.modules.ai.providers import (
     ProviderAuthError,
     ProviderConfigError,
@@ -129,6 +139,134 @@ def ai_chat(
         provider=outcome.provider,
         model=outcome.model,
     )
+
+
+# ---------------------------------------------------------------------------
+# Conversations (auth required)
+# ---------------------------------------------------------------------------
+
+@router.get(
+    "/conversations",
+    summary="List user's conversations",
+)
+def list_conversations(
+    current_user: User = Depends(get_current_user),
+    limit: int = 50,
+):
+    """
+    List all conversations for the authenticated user.
+
+    Returns conversations ordered by most recent first.
+    """
+    db = next(get_db())
+    try:
+        conversations = get_user_conversations(db, current_user, limit)
+        return [
+            {
+                "id": c.id,
+                "title": c.title,
+                "created_at": c.created_at.isoformat() if c.created_at else None,
+                "updated_at": c.updated_at.isoformat() if c.updated_at else None,
+            }
+            for c in conversations
+        ]
+    finally:
+        db.close()
+
+
+@router.get(
+    "/conversations/{conversation_id}",
+    summary="Get a conversation with its messages",
+)
+def get_conversation_detail(
+    conversation_id: int,
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Get a conversation with all its messages.
+
+    Returns the conversation and its messages in chronological order.
+    """
+    db = next(get_db())
+    try:
+        conversation = get_conversation(db, current_user, conversation_id)
+        if conversation is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Conversation not found.",
+            )
+
+        messages = get_conversation_messages(db, current_user, conversation_id)
+        return {
+            "id": conversation.id,
+            "title": conversation.title,
+            "created_at": conversation.created_at.isoformat() if conversation.created_at else None,
+            "updated_at": conversation.updated_at.isoformat() if conversation.updated_at else None,
+            "messages": [
+                {
+                    "id": m.id,
+                    "role": m.role,
+                    "content": m.content,
+                    "created_at": m.created_at.isoformat() if m.created_at else None,
+                }
+                for m in messages
+            ],
+        }
+    finally:
+        db.close()
+
+
+@router.patch(
+    "/conversations/{conversation_id}",
+    summary="Update conversation title",
+)
+def update_conversation_title_endpoint(
+    conversation_id: int,
+    title: str = Body(..., embed=True),
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Update a conversation's title.
+    """
+    db = next(get_db())
+    try:
+        conversation = update_conversation_title(db, current_user, conversation_id, title)
+        if conversation is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Conversation not found.",
+            )
+        return {
+            "id": conversation.id,
+            "title": conversation.title,
+            "updated_at": conversation.updated_at.isoformat() if conversation.updated_at else None,
+        }
+    finally:
+        db.close()
+
+
+@router.delete(
+    "/conversations/{conversation_id}",
+    summary="Delete a conversation",
+)
+def delete_conversation_endpoint(
+    conversation_id: int,
+    current_user: User = Depends(get_current_user),
+):
+    """
+    Delete a conversation and all its messages.
+    """
+    db = next(get_db())
+    try:
+        deleted = delete_conversation(db, current_user, conversation_id)
+        if not deleted:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Conversation not found.",
+            )
+        return {"success": True}
+    finally:
+        db.close()
 
 
 # ---------------------------------------------------------------------------

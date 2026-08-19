@@ -56,6 +56,8 @@ function Roadmap() {
           ? (data as { roadmap: RoadmapResponse }).roadmap
           : (data as RoadmapResponse);
       setRoadmap(roadmap ?? null);
+      // After generating a new roadmap, also try to generate missions
+      await createMission().catch(() => null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate roadmap.");
     } finally {
@@ -67,7 +69,7 @@ function Roadmap() {
     setIsRebuilding(true);
     setError(null);
     try {
-      const data = await rebuildRoadmap({ keep_completed: true });
+      const data = await rebuildRoadmap({ reason: "Manual rebuild from roadmap page" });
       const roadmap =
         data && typeof data === "object" && "roadmap" in data
           ? (data as { roadmap: RoadmapResponse }).roadmap

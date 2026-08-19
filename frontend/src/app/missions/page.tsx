@@ -62,6 +62,7 @@ function Missions() {
     setGenerating(true);
     setError(null);
     try {
+      // Backend POST /missions requires an empty body {}
       await createMission();
       // Refresh from the backend instead of trusting the mutation response shape.
       await load();

@@ -9,12 +9,14 @@ import { ProgressBar } from "@/components/ui/progress-bar";
 import { Textarea } from "@/components/ui/textarea";
 import {
   advanceOnboarding,
+  chatWithNova,
   completeOnboarding,
+  getConversation,
   getOnboardingState,
   startOnboarding,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { OnboardingStateResponse } from "@/lib/types";
+import { Message, OnboardingStateResponse } from "@/lib/types";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
@@ -22,10 +24,20 @@ export default function OnboardingPage() {
   const { status } = useAuth();
   const router = useRouter();
   const [state, setState] = useState<OnboardingStateResponse | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [uiState, setUiState] = useState<"loading" | "error" | "ready">("loading");
   const [answer, setAnswer] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  const loadMessages = async (conversationId: string) => {
+    try {
+      const detail = await getConversation(parseInt(conversationId, 10));
+      setMessages(detail.messages);
+    } catch (err) {
+      console.error("Failed to load onboarding messages:", err);
+    }
+  };
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -36,11 +48,14 @@ export default function OnboardingPage() {
 
     getOnboardingState()
       .then((data) => {
-        if (data.completed) {
+        if (data.status === "completed") {
           router.push("/dashboard");
           return;
         }
         setState(data);
+        if (data.conversation_id) {
+          loadMessages(data.conversation_id);
+        }
         setUiState("ready");
       })
       .catch(() => {
@@ -59,13 +74,34 @@ export default function OnboardingPage() {
   }
 
   async function handleAdvance() {
-    if (!state?.current_step || !answer.trim()) return;
+    if (!state?.conversation_id || !answer.trim()) return;
     setIsSubmitting(true);
     setErrorMessage(null);
+    
+    // Optimistically add user message
+    const userMsg: Message = {
+      id: Date.now(),
+      role: "user",
+      content: answer,
+      created_at: new Date().toISOString()
+    };
+    setMessages(prev => [...prev, userMsg]);
+    const currentAnswer = answer;
+    setAnswer("");
+
     try {
-      const data = await advanceOnboarding({ answer });
-      setState(data);
-      setAnswer("");
+      await chatWithNova({
+        message: currentAnswer,
+        conversation_id: state.conversation_id
+      });
+      
+      // Refresh state and messages to see Nova's reply and any stage advancement
+      const [newState, detail] = await Promise.all([
+        getOnboardingState(),
+        getConversation(parseInt(state.conversation_id, 10))
+      ]);
+      setState(newState);
+      setMessages(detail.messages);
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Could not continue.");
     } finally {
@@ -78,7 +114,8 @@ export default function OnboardingPage() {
     setErrorMessage(null);
     try {
       await completeOnboarding({ confirm: true });
-      router.push("/dashboard");
+      // After completion, we redirect to roadmap first to see the generated plan
+      router.push("/roadmap");
     } catch (err) {
       setErrorMessage(err instanceof Error ? err.message : "Could not finish onboarding.");
       setIsSubmitting(false);
@@ -103,7 +140,7 @@ export default function OnboardingPage() {
     );
   }
 
-  if (!state?.started) {
+  if (!state || state.status === "not_started") {
     return (
       <main className="grid min-h-screen place-items-center bg-gradient-to-br from-slate-50 to-emerald-50/30 px-4 py-12">
         <Card className="w-full max-w-lg border-white/70 bg-white/90 shadow-xl shadow-slate-200/50">
@@ -123,9 +160,9 @@ export default function OnboardingPage() {
     );
   }
 
-  const progress = state.total_steps
-    ? (((state.current_step_index ?? 0) + 1) / state.total_steps) * 100
-    : 0;
+  const stages = ["identity", "goal", "learning_profile"];
+  const currentStageIndex = state.current_stage ? stages.indexOf(state.current_stage) : 0;
+  const progress = ((currentStageIndex + 1) / stages.length) * 100;
 
   return (
     <main className="grid min-h-screen place-items-center bg-gradient-to-br from-slate-50 to-emerald-50/30 px-4 py-12">
@@ -138,24 +175,24 @@ export default function OnboardingPage() {
           <CardDescription>Your AI mentor</CardDescription>
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="space-y-3 rounded-xl bg-slate-50/70 p-4">
-            {(state.messages ?? []).map((message, idx) => (
+          <div className="space-y-3 rounded-xl bg-slate-50/70 p-4 max-h-[400px] overflow-y-auto">
+            {messages.map((message, idx) => (
               <div
                 key={idx}
                 className={`text-sm ${
-                  message.role === "nova" ? "text-slate-800" : "text-emerald-700"
+                  message.role === "assistant" ? "text-slate-800" : "text-emerald-700"
                 }`}
               >
-                <span className="font-semibold">{message.role === "nova" ? "Nova: " : "You: "}</span>
+                <span className="font-semibold">{message.role === "assistant" ? "Nova: " : "You: "}</span>
                 {message.content}
               </div>
             ))}
-            {(!state.messages || state.messages.length === 0) && (
+            {messages.length === 0 && (
               <p className="text-sm text-slate-600">Nova is thinking of the first question…</p>
             )}
           </div>
 
-          {!state.completed ? (
+          {state.status !== "completed" ? (
             <div className="space-y-3">
               <Textarea
                 label="Your answer"
