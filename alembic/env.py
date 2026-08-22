@@ -42,6 +42,7 @@ from app.modules.missions import models as missions_models
 from app.modules.onboarding import models as onboarding_models
 from app.modules.evaluations import models as evaluations_models
 from app.modules.ai import models as ai_models
+from app.modules.memory import models as memory_models
 
 target_metadata = Base.metadata
 
