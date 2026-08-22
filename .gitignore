@@ -43,3 +43,5 @@ frontend_backup/
 
 # TypeScript build cache
 *.tsbuildinfo
+# Graphify generated knowledge graph
+graphify-out/
