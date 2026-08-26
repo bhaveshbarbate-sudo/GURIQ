@@ -1,0 +1,24 @@
+services:
+  - type: web
+    name: guriq-backend
+    env: python
+    plan: free
+    region: oregon
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: SECRET_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: AUTH_COOKIE_SECURE
+        value: "true"
+      - key: AI_PROVIDER
+        value: groq
+      - key: CORS_ORIGINS
+        value: https://guriq-frontend-9smk3pv6y-guriq.vercel.app
+      - key: DEBUG
+        value: "false"
