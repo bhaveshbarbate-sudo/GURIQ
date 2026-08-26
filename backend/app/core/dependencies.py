@@ -6,7 +6,9 @@ Provides shared, reusable FastAPI dependencies used across the API.
 Currently exposes:
 - get_current_user  ->  authenticates a request via a Bearer JWT and
                         returns the corresponding User from the database.
+                        Also sets PostgreSQL session context for RLS.
 - get_db            ->  provides a database session for request scope.
+                        Configures RLS context based on authenticated user.
 
 Design notes:
 - JWT cryptographic logic (signing, verification, decoding) lives in
@@ -17,15 +19,19 @@ Design notes:
   user information, or token contents are ever leaked.
 - The dependency uses the existing SessionLocal / database infrastructure.
   It does NOT create new engines, models, or migrations.
+- RLS context is set using transaction-local variables (SET LOCAL) to
+  prevent connection pooling leaks. Context is automatically cleared
+  when transaction ends.
 """
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, status, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 from typing import Generator
 
 from app.core.security import decode_access_token
 from app.database.session import SessionLocal
+from app.database.context import set_user_context
 from app.modules.users.models import User
 
 
@@ -72,6 +78,7 @@ _bearer_scheme = HTTPBearer(auto_error=False)
 # ---------------------------------------------------------------------------
 
 def get_current_user(
+    request: Request,
     credentials: HTTPAuthorizationCredentials | None = Depends(_bearer_scheme),
 ) -> User:
     """
@@ -85,6 +92,7 @@ def get_current_user(
       4. Convert the subject to an integer.
       5. Load the corresponding User from the database.
       6. Return the authenticated User object.
+      7. Store user ID in request state for RLS context in get_db.
 
     Any failure at any step is translated into HTTP 401 Unauthorized
     with a generic message and the WWW-Authenticate: Bearer header.
@@ -92,6 +100,7 @@ def get_current_user(
     or token contents are ever leaked.
 
     Args:
+        request: FastAPI request object (for storing user ID in state)
         credentials: The HTTP Authorization credentials, injected by
             FastAPI's HTTPBearer security scheme. None when the header
             is missing or the scheme is not Bearer.
@@ -145,6 +154,9 @@ def get_current_user(
     if user is None:
         raise _unauthorized()
 
+    # 7. Store user ID in request state for RLS context
+    request.state.user_id = user_id
+
     return user
 
 
@@ -152,17 +164,24 @@ def get_current_user(
 # Public dependency: get_db
 # ---------------------------------------------------------------------------
 
-def get_db() -> Generator[Session, None, None]:
+def get_db(request: Request) -> Generator[Session, None, None]:
     """
     FastAPI dependency that provides a database session for the request scope.
+    Configures RLS context based on the authenticated user from request state.
 
     The session is automatically closed after the request completes.
+    RLS context is set using SET LOCAL for transaction-scoping to prevent
+    connection pooling leaks.
 
     Yields:
-        A SQLAlchemy Session object.
+        A SQLAlchemy Session object with RLS context configured.
     """
     session = SessionLocal()
     try:
+        # Get user ID from request state (set by get_current_user)
+        user_id = getattr(request.state, 'user_id', None)
+        # Set the PostgreSQL session variable for RLS (transaction-local)
+        set_user_context(session, user_id)
         yield session
     finally:
         session.close()
