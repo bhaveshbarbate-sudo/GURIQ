@@ -10,7 +10,7 @@ import { getOnboardingState } from "./api";
 export async function routeAfterAuth(): Promise<"/onboarding" | "/dashboard"> {
   try {
     const state = await getOnboardingState();
-    return state.completed ? "/dashboard" : "/onboarding";
+    return state.status === "completed" ? "/dashboard" : "/onboarding";
   } catch {
     return "/dashboard";
   }
