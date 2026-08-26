@@ -8,7 +8,7 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ProtectedRoute } from "@/components/protected-route";
-import { generateRoadmap, getRoadmap, rebuildRoadmap } from "@/lib/api";
+import * as missionApi from "@/lib/api";
 import { RoadmapResponse } from "@/lib/types";
 import { normalizePercent } from "@/lib/utils";
 import { CheckCircle2, Circle, Compass, RefreshCw, Sparkles } from "lucide-react";
@@ -33,7 +33,7 @@ function Roadmap() {
     setLoading(true);
     setError(null);
     try {
-      const data = await getRoadmap();
+      const data = await missionApi.getRoadmap();
       setRoadmap(data);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load roadmap.");
@@ -50,14 +50,14 @@ function Roadmap() {
     setIsGenerating(true);
     setError(null);
     try {
-      const data = await generateRoadmap();
+      const data = await missionApi.generateRoadmap();
       const roadmap =
         data && typeof data === "object" && "roadmap" in data
           ? (data as { roadmap: RoadmapResponse }).roadmap
           : (data as RoadmapResponse);
       setRoadmap(roadmap ?? null);
       // After generating a new roadmap, also try to generate missions
-      await createMission().catch(() => null);
+      await missionApi.createMission().catch(() => null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not generate roadmap.");
     } finally {
@@ -69,7 +69,7 @@ function Roadmap() {
     setIsRebuilding(true);
     setError(null);
     try {
-      const data = await rebuildRoadmap({ reason: "Manual rebuild from roadmap page" });
+      const data = await missionApi.rebuildRoadmap({ reason: "Manual rebuild from roadmap page" });
       const roadmap =
         data && typeof data === "object" && "roadmap" in data
           ? (data as { roadmap: RoadmapResponse }).roadmap
