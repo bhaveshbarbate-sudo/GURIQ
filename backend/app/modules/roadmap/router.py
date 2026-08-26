@@ -58,6 +58,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Path, status
 
 from app.core.dependencies import get_current_user
+from app.core.rate_limiter import rate_limit_ai, rate_limit_general
 from app.modules.roadmap.integration import (
     RoadmapNotFoundError,
     RoadmapPersistenceError,
@@ -147,6 +148,7 @@ def _roadmap_to_response(roadmap_orm) -> RoadmapResponse:
     response_model=RoadmapGenerateResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Generate and persist a personalized roadmap",
+    dependencies=[Depends(rate_limit_ai)],
     description=(
         "Generates a personalized roadmap for the currently authenticated "
         "user and persists it. Requires a valid Bearer JWT in the "
@@ -249,6 +251,7 @@ def post_roadmap(
     response_model=RoadmapResponse,
     status_code=status.HTTP_200_OK,
     summary="Get the authenticated user's persisted roadmap",
+    dependencies=[Depends(rate_limit_general)],
     description=(
         "Returns the persisted roadmap belonging to the currently "
         "authenticated user. Requires a valid Bearer JWT in the "
@@ -336,6 +339,7 @@ def get_roadmap(
     response_model=RoadmapModifyResponse,
     status_code=status.HTTP_200_OK,
     summary="Modify a roadmap via natural-language request (Nova-mediated)",
+    dependencies=[Depends(rate_limit_ai)],
     description=(
         "Mediates a natural-language modification request through Nova "
         "and persists a new non-destructive version of the roadmap. "
@@ -481,6 +485,7 @@ def patch_roadmap(
     response_model=RoadmapRebuildResponse,
     status_code=status.HTTP_200_OK,
     summary="Rebuild the authenticated user's current roadmap (Nova-mediated)",
+    dependencies=[Depends(rate_limit_ai)],
     description=(
         "Rebuilds the authenticated user's current roadmap from scratch "
         "via Nova and persists a new non-destructive version. "

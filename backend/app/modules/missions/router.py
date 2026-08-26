@@ -61,6 +61,7 @@ from datetime import datetime
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
 from app.core.dependencies import get_current_user
+from app.core.rate_limiter import rate_limit_ai, rate_limit_general
 from app.modules.missions.integration import (
     MissionAttemptNotFoundError,
     MissionLifecycleError,
@@ -184,6 +185,7 @@ def _reflection_to_response(reflection_orm: Reflection) -> ReflectionResponse:
     response_model=MissionCreateResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Generate and persist a daily mission set",
+    dependencies=[Depends(rate_limit_ai)],
     description=(
         "Generates a daily mission set for the currently authenticated "
         "user from their CURRENT ACTIVE roadmap and persists it. "
@@ -316,6 +318,7 @@ def post_missions(
     response_model=MissionsTodayResponse,
     status_code=status.HTTP_200_OK,
     summary="Get the authenticated user's missions for today",
+    dependencies=[Depends(rate_limit_general)],
     description=(
         "Returns the persisted missions belonging to the currently "
         "authenticated user for today (UTC). Requires a valid Bearer "

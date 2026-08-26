@@ -95,6 +95,28 @@ export interface Message {
   created_at?: string | null;
 }
 
+// -------------------- Memory --------------------
+
+export interface MemorySearchResponse {
+  items: MemoryNodeResponse[];
+  count: number;
+  query: string;
+  node_type_filter: string | null;
+  limit: number;
+  threshold: number;
+}
+
+export interface MemoryNodeResponse {
+  id: number;
+  node_type: string;
+  node_id?: number | null;
+  content?: string | null;
+  metadata_json: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+  similarity_score: number;
+}
+
 // -------------------- Onboarding --------------------
 
 export interface OnboardingStateResponse {

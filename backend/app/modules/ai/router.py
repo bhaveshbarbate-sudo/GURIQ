@@ -23,6 +23,7 @@ import logging
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 
 from app.core.dependencies import get_current_user, get_db
+from app.core.rate_limiter import rate_limit_ai, rate_limit_general
 from app.modules.ai.persistence import (
     delete_conversation,
     get_conversation,
@@ -70,6 +71,7 @@ router = APIRouter()
     "/health",
     response_model=AIHealthResponse,
     summary="AI module health check",
+    dependencies=[Depends(rate_limit_general)],
 )
 def ai_health() -> AIHealthResponse:
     """
@@ -102,6 +104,7 @@ def ai_health() -> AIHealthResponse:
     "/chat",
     response_model=ChatResponse,
     summary="Send a message to Nova",
+    dependencies=[Depends(rate_limit_ai)],
 )
 def ai_chat(
     payload: ChatRequest,
@@ -148,6 +151,7 @@ def ai_chat(
 @router.get(
     "/conversations",
     summary="List user's conversations",
+    dependencies=[Depends(rate_limit_general)],
 )
 def list_conversations(
     current_user: User = Depends(get_current_user),
@@ -177,6 +181,7 @@ def list_conversations(
 @router.get(
     "/conversations/{conversation_id}",
     summary="Get a conversation with its messages",
+    dependencies=[Depends(rate_limit_general)],
 )
 def get_conversation_detail(
     conversation_id: int,
@@ -219,6 +224,7 @@ def get_conversation_detail(
 @router.patch(
     "/conversations/{conversation_id}",
     summary="Update conversation title",
+    dependencies=[Depends(rate_limit_general)],
 )
 def update_conversation_title_endpoint(
     conversation_id: int,
@@ -277,6 +283,7 @@ def delete_conversation_endpoint(
     "/verify",
     response_model=AIVerifyResponse,
     summary="Verify real AI provider connectivity",
+    dependencies=[Depends(rate_limit_ai)],
 )
 def ai_verify(
     current_user: User = Depends(get_current_user),  # noqa: ARG001

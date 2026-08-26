@@ -3,9 +3,10 @@ GURIQ Memory Module
 ===================
 
 Phase 2.9d-A: Native Nova Memory Foundation
+Phase 2.9d-B: Embedding-based Semantic Memory
 
 Provides a structured knowledge graph layer over existing GURIQ domain
-entities, enabling future semantic memory and learning overlay capabilities.
+entities, enabling semantic memory and learning overlay capabilities.
 """
 
 from .models import (
@@ -32,6 +33,15 @@ from .models import (
     TAG_PREFERRED,
     TAG_TENTATIVE,
     TAG_CONTESTED,
+)
+from .service import (
+    SemanticSearchService,
+    search_memory,
+)
+from .schemas import (
+    MemoryNodeResponse,
+    MemorySearchResponse,
+    MemorySearchRequest,
 )
 
 __all__ = [
@@ -62,4 +72,11 @@ __all__ = [
     "TAG_PREFERRED",
     "TAG_TENTATIVE",
     "TAG_CONTESTED",
+    # Semantic Search Service
+    "SemanticSearchService",
+    "search_memory",
+    # API Schemas
+    "MemoryNodeResponse",
+    "MemorySearchResponse",
+    "MemorySearchRequest",
 ]

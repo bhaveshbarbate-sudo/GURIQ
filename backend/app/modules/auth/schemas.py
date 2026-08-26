@@ -3,12 +3,15 @@ Authentication Schemas
 ----------------------
 Pydantic models for authentication request/response payloads.
 
-These schemas are intentionally minimal for the MVP:
 - SignupRequest: email + password
 - LoginRequest: email + password
 - TokenResponse: access_token + token_type (Bearer)
+- RefreshResponse: new access token (refresh token is set via HttpOnly cookie)
+- LogoutResponse: confirmation of logout
 
 Passwords are write-only and are never returned in responses.
+Refresh tokens are NEVER returned in JSON — they are delivered
+exclusively via HttpOnly cookies.
 """
 
 from pydantic import BaseModel, EmailStr, Field
@@ -34,3 +37,21 @@ class TokenResponse(BaseModel):
 
     access_token: str = Field(..., description="Signed JWT access token.")
     token_type: str = Field(default="bearer", description="Token type. Always 'bearer' for OAuth2-style Bearer auth.")
+
+
+class RefreshResponse(BaseModel):
+    """
+    Response payload for refresh endpoint.
+
+    Contains only the new access token. The refresh token is delivered
+    exclusively via HttpOnly cookie — never in the JSON body.
+    """
+
+    access_token: str = Field(..., description="New signed JWT access token.")
+    token_type: str = Field(default="bearer", description="Token type.")
+
+
+class LogoutResponse(BaseModel):
+    """Response payload for logout endpoint."""
+
+    message: str = Field(default="Successfully logged out.", description="Logout confirmation.")

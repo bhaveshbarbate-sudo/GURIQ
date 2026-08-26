@@ -3,9 +3,11 @@ from fastapi import APIRouter
 from app.modules.ai.router import router as ai_router
 from app.modules.auth.router import router as auth_router
 from app.modules.evaluations.router import router as evaluations_router
+from app.modules.memory.router import router as memory_router
 from app.modules.missions.router import router as missions_router
 from app.modules.onboarding.router import router as onboarding_router
 from app.modules.roadmap.router import router as roadmap_router
+from app.modules.progress.router import router as progress_router
 from app.modules.users.router import router as users_router
 
 from .health import router as health_router
@@ -31,3 +33,9 @@ api_router.include_router(missions_router, prefix="/missions")
 # (GET /evaluations/attempts/{attempt_id},
 # GET /evaluations/attempts/{attempt_id}/{evaluation_type}).
 api_router.include_router(evaluations_router, prefix="/evaluations")
+# Phase 2.9d-B: Memory semantic search endpoints
+# (GET /memory/search)
+api_router.include_router(memory_router, prefix="/memory")
+# Phase 2.9f: Growth & Progress System endpoints (Task 9)
+# (GET /progress, GET /progress/achievements, GET /progress/weekly_reviews)
+api_router.include_router(progress_router, prefix="/progress")

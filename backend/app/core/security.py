@@ -18,10 +18,25 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional
 import os
 import logging
+import hashlib
+import secrets
 
 from app.config import Settings
 
-settings = Settings()
+# Module-level settings instance - will be refreshed by tests if needed
+_settings_instance: Settings | None = None
+
+def get_settings() -> Settings:
+    """Get the settings instance, creating it if needed."""
+    global _settings_instance
+    if _settings_instance is None:
+        _settings_instance = Settings()
+    return _settings_instance
+
+def refresh_settings() -> None:
+    """Force recreation of settings instance (for testing with monkeypatch)."""
+    global _settings_instance
+    _settings_instance = Settings()
 
 # Module-level logger — used only for non-sensitive operational events.
 # Never log plaintext passwords, password hashes, tokens, or secrets.
@@ -34,7 +49,13 @@ pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 # JWT configuration (single source of truth).
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = 30
+# Access token expiration: use the configured value from Settings so that
+# ACCESS_TOKEN_EXPIRE_MINUTES env var is respected (fixes config drift).
+# Default of 30 minutes matches the previous hardcoded value.
+ACCESS_TOKEN_EXPIRE_MINUTES = get_settings().ACCESS_TOKEN_EXPIRE_MINUTES
+
+# Refresh token configuration
+REFRESH_TOKEN_BYTES = 32  # 256 bits of entropy
 
 
 # ---------------------------------------------------------------------------
@@ -54,7 +75,7 @@ def _get_secret_key() -> str:
         contexts. Callers should ensure SECRET_KEY is set in the
         environment before invoking JWT functions.
     """
-    secret = settings.SECRET_KEY or os.getenv("SECRET_KEY")
+    secret = get_settings().SECRET_KEY or os.getenv("SECRET_KEY")
     if not secret:
         raise RuntimeError(
             "SECRET_KEY is not configured. Set the SECRET_KEY environment "
@@ -215,21 +236,57 @@ def _create_access_token_legacy(
     else:
         expire = datetime.utcnow() + timedelta(minutes=ACCESS_TOKEN_EXPIRE_MINUTES)
     to_encode.update({"exp": expire})
-    try:
-        secret_key = _get_secret_key()
-    except RuntimeError:
-        secret_key = "change-me-in-production"
+    # Fail closed: do NOT silently sign with a placeholder secret.
+    # _get_secret_key raises RuntimeError if SECRET_KEY is not configured.
+    secret_key = _get_secret_key()
     encoded_jwt = jwt.encode(to_encode, secret_key, algorithm=ALGORITHM)
     return encoded_jwt
 
 
 def _decode_access_token_legacy(token: str) -> Optional[dict]:
     try:
-        try:
-            secret_key = _get_secret_key()
-        except RuntimeError:
-            secret_key = "change-me-in-production"
+        # Fail closed: do NOT decode with a placeholder secret.
+        secret_key = _get_secret_key()
         payload = jwt.decode(token, secret_key, algorithms=[ALGORITHM])
         return payload
-    except JWTError:
+    except (RuntimeError, JWTError):
         return None
+
+
+# ---------------------------------------------------------------------------
+# Refresh token utilities
+# ---------------------------------------------------------------------------
+# Refresh tokens are cryptographically random opaque strings. Only a hash
+# (SHA-256) is stored server-side. Never log raw refresh tokens.
+
+def generate_refresh_token() -> str:
+    """
+    Generate a cryptographically secure random refresh token.
+
+    Uses secrets.token_urlsafe(32) which produces 256 bits of entropy
+    from the OS CSPRNG. The raw token is returned only once — the
+    caller must store only the hash server-side.
+
+    Returns:
+        A URL-safe random string (43-44 characters of base64-encoded entropy).
+    """
+    return secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
+
+
+def hash_refresh_token(token: str) -> str:
+    """
+    Hash a refresh token using SHA-256 for secure storage.
+
+    Only the hash is persisted to the database; the raw token is
+    never stored or logged. SHA-256 is sufficient because refresh
+    tokens already have 256 bits of entropy.
+
+    Args:
+        token: The raw refresh token string.
+
+    Returns:
+        The SHA-256 hex digest of the token.
+    """
+    if not isinstance(token, str) or token == "":
+        raise ValueError("Token must be a non-empty string.")
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()

@@ -26,8 +26,49 @@ from sqlalchemy import (
     String,
     UniqueConstraint,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB as _JSONB
+from sqlalchemy.ext.compiler import compiles as _compiles
 from sqlalchemy.orm import relationship
+
+# ---------------------------------------------------------------------------
+# SQLite JSONB compilation shim
+# Maps PostgreSQL JSONB to SQLite JSON for DDL compilation.
+# This is needed because models use JSONB from sqlalchemy.dialects.postgresql.
+# The shim is registered conditionally based on the detected database dialect
+# at engine creation time, so production (PostgreSQL) uses native JSONB
+# while test environments (SQLite) get the compatibility mapping.
+# ---------------------------------------------------------------------------
+
+
+def _register_sqlite_jsonb_shim() -> None:
+    """Register the JSONB -> JSON DDL shim for SQLite only.
+
+    This is safe to call unconditionally: the decorator registrations
+    are inert when the target dialect is not SQLite.  We guard on the
+    dialect name so that production PostgreSQL engines never pick up
+    the shim.
+    """
+
+    @_compiles(_JSONB, "sqlite")
+    def _compile_jsonb_sqlite(type_, compiler, **kw):
+        return "JSON"
+
+    @_compiles(_JSONB, "pysqlite")
+    def _compile_jsonb_pysqlite(type_, compiler, **kw):
+        return "JSON"
+
+
+# Register the shim only when the *current* engine dialect is SQLite.
+# In production this is PostgreSQL and the shim is skipped entirely.
+try:
+    from .database.connection import engine as _engine
+    if _engine.dialect.name in ("sqlite", "pysqlite"):
+        _register_sqlite_jsonb_shim()
+except Exception:
+    # If the engine cannot be created (e.g. missing DATABASE_URL in
+    # some import contexts), fall back to registering the shim so that
+    # tests that inject their own SQLite engine still work.
+    _register_sqlite_jsonb_shim()
 
 from app.database.base import Base
 
@@ -106,10 +147,10 @@ class AIEvaluation(Base):
 
     # Always populated. On success: the validated JSON object.
     # On failure: the raw AI output (string or partial JSON) for audit.
-    raw_ai_output = Column(JSONB, nullable=False)
+    raw_ai_output = Column(_JSONB, nullable=False)
 
     # Populated only on successful validation.
-    validated_output = Column(JSONB, nullable=True)
+    validated_output = Column(_JSONB, nullable=True)
 
     # Populated only on successful validation. Range 0..100.
     score = Column(Integer, nullable=True)

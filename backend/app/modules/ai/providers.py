@@ -489,12 +489,13 @@ def verify_real_provider(
         {"role": "user", "content": "ping"},
     ]
 
-    # Use a small max_tokens for the probe to keep it cheap.
+    # Use a larger max_tokens for the probe because some models (like gpt-oss)
+    # output reasoning tokens that count against the token budget.
     probe_config = ProviderConfig(
         provider=cfg.provider,
         model=cfg.model,
         temperature=0.0,
-        max_tokens=50,
+        max_tokens=200,
         timeout_seconds=cfg.timeout_seconds,
     )
 

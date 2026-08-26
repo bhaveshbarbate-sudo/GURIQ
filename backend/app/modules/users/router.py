@@ -24,6 +24,7 @@ Security notes:
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.dependencies import get_current_user
+from app.core.rate_limiter import rate_limit_general
 from app.modules.users.models import User
 from app.modules.users.schemas import ProfileResponse, ProfileUpdate, UserResponse
 from app.modules.users.service import (
@@ -40,6 +41,7 @@ router = APIRouter()
     response_model=UserResponse,
     status_code=status.HTTP_200_OK,
     summary="Get current authenticated user",
+    dependencies=[Depends(rate_limit_general)],
     description=(
         "Returns the public profile of the currently authenticated user. "
         "Requires a valid Bearer JWT in the `Authorization` header. "
@@ -83,6 +85,7 @@ def get_me(current_user: User = Depends(get_current_user)) -> UserResponse:
     response_model=ProfileResponse,
     status_code=status.HTTP_200_OK,
     summary="Get current authenticated user's profile",
+    dependencies=[Depends(rate_limit_general)],
     description=(
         "Returns the Profile belonging to the currently authenticated user. "
         "Requires a valid Bearer JWT in the `Authorization` header. "
@@ -143,6 +146,7 @@ def get_my_profile(
     response_model=ProfileResponse,
     status_code=status.HTTP_200_OK,
     summary="Create or update current authenticated user's profile",
+    dependencies=[Depends(rate_limit_general)],
     description=(
         "Creates or updates the Profile belonging to the currently "
         "authenticated user. Requires a valid Bearer JWT in the "

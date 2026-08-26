@@ -41,12 +41,122 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    TypeDecorator,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB as _JSONB
+from sqlalchemy.ext.compiler import compiles as _compiles
 from sqlalchemy.orm import relationship
 
-from app.database.base import Base
+# ---------------------------------------------------------------------------
+# SQLite JSONB compilation shim
+# Maps PostgreSQL JSONB to SQLite JSON for DDL compilation.
+# This is needed because models use JSONB from sqlalchemy.dialects.postgresql.
+# The shim is registered conditionally based on the detected database dialect
+# at engine creation time, so production (PostgreSQL) uses native JSONB
+# while test environments (SQLite) get the compatibility mapping.
+# ---------------------------------------------------------------------------
 
+
+def _register_sqlite_jsonb_shim() -> None:
+    """Register the JSONB -> JSON DDL shim for SQLite only.
+
+    This is safe to call unconditionally: the decorator registrations
+    are inert when the target dialect is not SQLite.  We guard on the
+    dialect name so that production PostgreSQL engines never pick up
+    the shim.
+    """
+
+    @_compiles(_JSONB, "sqlite")
+    def _compile_jsonb_sqlite(type_, compiler, **kw):
+        return "JSON"
+
+    @_compiles(_JSONB, "pysqlite")
+    def _compile_jsonb_pysqlite(type_, compiler, **kw):
+        return "JSON"
+
+
+# Register the shim only when the *current* engine dialect is SQLite.
+# In production this is PostgreSQL and the shim is skipped entirely.
+try:
+    from .database.connection import engine as _engine
+    if _engine.dialect.name in ("sqlite", "pysqlite"):
+        _register_sqlite_jsonb_shim()
+except Exception:
+    # If the engine cannot be created (e.g. missing DATABASE_URL in
+    # some import contexts), fall back to registering the shim so that
+    # tests that inject their own SQLite engine still work.
+    _register_sqlite_jsonb_shim()
+
+from app.config import Settings
+from app.database.base import Base
+from app.modules.users.models import User
+from app.core.security import get_settings
+
+
+# ---------------------------------------------------------------------------
+# Cross-database Vector type abstraction
+# ---------------------------------------------------------------------------
+
+# Try to import pgvector's VECTOR type
+# pgvector >= 0.3.0 provides VECTOR from pgvector.sqlalchemy
+# Older SQLAlchemy versions had VECTOR in sqlalchemy.dialects.postgresql
+try:
+    from pgvector.sqlalchemy import Vector as VECTOR  # type: ignore
+    _HAS_PGVECTOR = True
+except ImportError:
+    try:
+        from sqlalchemy.dialects.postgresql import VECTOR  # type: ignore
+        _HAS_PGVECTOR = True
+    except ImportError:
+        _HAS_PGVECTOR = False
+        VECTOR = None  # type: ignore
+
+
+class VectorType(TypeDecorator):
+    """Cross-database vector type.
+
+    PostgreSQL with pgvector: uses VECTOR type
+    PostgreSQL without pgvector / SQLite: stores as JSON TEXT
+    """
+
+    impl = Text
+    cache_ok = True
+
+    def __init__(self, dimension: int):
+        super().__init__()
+        self.dimension = dimension
+
+    def load_dialect_impl(self, dialect):
+        if dialect.name == 'postgresql' and _HAS_PGVECTOR:
+            return dialect.type_descriptor(VECTOR(self.dimension))
+        else:
+            # SQLite and other dialects (or PostgreSQL without pgvector): store as JSON TEXT
+            return dialect.type_descriptor(Text())
+
+    def process_bind_param(self, value, dialect):
+        if value is None:
+            return None
+        if dialect.name == 'postgresql':
+            # pgvector expects a list/array
+            return value
+        else:
+            # SQLite: serialize to JSON
+            import json
+            return json.dumps(value)
+
+    def process_result_value(self, value, dialect):
+        if value is None:
+            return None
+        if dialect.name == 'postgresql':
+            return value
+        else:
+            # SQLite: deserialize from JSON
+            import json
+            return json.loads(value)
+
+
+# Get embedding dimension from settings
+EMBEDDING_DIMENSION = get_settings().EMBEDDING_DIMENSION
 
 # ---------------------------------------------------------------------------
 # Node type constants
@@ -188,7 +298,8 @@ class MemoryNode(Base):
     )
     node_id = Column(Integer, nullable=True)
     content = Column(Text, nullable=True)
-    metadata_json = Column(JSONB, nullable=False, default=dict)
+    metadata_json = Column(_JSONB, nullable=False, default=dict)
+    embedding = Column(VectorType(EMBEDDING_DIMENSION), nullable=True)
     created_at = Column(
         DateTime,
         default=datetime.utcnow,
@@ -289,7 +400,7 @@ class MemoryEdge(Base):
         nullable=False,
         default=CONFIDENCE_INFERRED,
     )
-    metadata_json = Column(JSONB, nullable=False, default=dict)
+    metadata_json = Column(_JSONB, nullable=False, default=dict)
     created_at = Column(
         DateTime,
         default=datetime.utcnow,

@@ -69,7 +69,7 @@ from sqlalchemy import (
     String,
     Text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB as _JSONB
 from sqlalchemy.orm import relationship
 
 from app.database.base import Base
@@ -135,7 +135,7 @@ class Roadmap(Base):
     goal = Column(String(200), nullable=False)
     duration_days = Column(Integer, nullable=False)
     summary = Column(Text, nullable=False)
-    phases_data = Column(JSONB, nullable=False)
+    phases_data = Column(_JSONB, nullable=False)
 
     # Versioning columns (Phase 2.8)
     version_number = Column(Integer, nullable=False, default=1)

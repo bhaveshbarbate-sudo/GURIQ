@@ -43,6 +43,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.dependencies import get_current_user
+from app.core.rate_limiter import rate_limit_general
 from app.modules.evaluations.integration import (
     get_evaluations_for_attempt_for_user,
 )
@@ -119,6 +120,7 @@ def _evaluation_to_response(evaluation_orm: AIEvaluation) -> EvaluationResponse:
     response_model=EvaluationListResponse,
     status_code=status.HTTP_200_OK,
     summary="List all AI evaluations for a mission attempt",
+    dependencies=[Depends(rate_limit_general)],
     description=(
         "Returns all AIEvaluation rows for the MissionAttempt with "
         "the given id, scoped to the currently authenticated user. "
@@ -259,6 +261,7 @@ def get_evaluations_for_attempt(
     response_model=EvaluationResponse,
     status_code=status.HTTP_200_OK,
     summary="Get a specific AI evaluation by type",
+    dependencies=[Depends(rate_limit_general)],
     description=(
         "Returns a specific AIEvaluation row for the MissionAttempt "
         "with the given id and the given evaluation_type, scoped to "

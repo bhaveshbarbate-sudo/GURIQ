@@ -180,12 +180,19 @@ def complete_onboarding_and_generate_roadmap(
         RoadmapPersistenceError: If the validated roadmap cannot
             be persisted to the database.
     """
+    logger.debug(f"Integration: Starting for user {user.id if user else None}")
     if user is None:
         raise ValueError("User must not be None.")
 
     # Step 1: Complete onboarding.
     # If this raises, the roadmap is NEVER generated.
-    state = complete_onboarding(user)
+    logger.debug("Integration: Step 1 - Calling complete_onboarding")
+    try:
+        state = complete_onboarding(user)
+        logger.debug(f"Integration: Step 1 - Onboarding state after completion: status={state.status}")
+    except Exception as e:
+        logger.error(f"Integration: Step 1 - Exception in complete_onboarding: {e}", exc_info=True)
+        raise
 
     # Step 2: Defensive check — the onboarding state must be
     # "completed" before we generate a roadmap. complete_onboarding
@@ -203,7 +210,13 @@ def complete_onboarding_and_generate_roadmap(
     # The roadmap integration helper enforces 1:1 User -> Roadmap
     # ownership at the persistence layer. Any failure is translated
     # to a safe domain error.
-    roadmap = generate_and_persist_roadmap_for_user(user)
+    logger.debug("Integration: Step 3 - Calling generate_and_persist_roadmap_for_user")
+    try:
+        roadmap = generate_and_persist_roadmap_for_user(user)
+        logger.debug(f"Integration: Step 3 - Roadmap generated: id={roadmap.id if roadmap else None}")
+    except Exception as e:
+        logger.error(f"Integration: Step 3 - Exception in generate_and_persist_roadmap_for_user: {e}", exc_info=True)
+        raise
 
     return state, roadmap
 

@@ -93,7 +93,7 @@ function Profile() {
           <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Profile & settings</h1>
           <p className="text-sm text-slate-500">Manage your account and preferences.</p>
         </div>
-        <Button variant="danger" onClick={logout} leftIcon={<LogOut size={16} />}>
+        <Button variant="danger" onClick={() => logout()} leftIcon={<LogOut size={16} />}>
           Log out
         </Button>
       </header>

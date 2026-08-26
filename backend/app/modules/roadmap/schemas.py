@@ -294,6 +294,7 @@ class RoadmapResponse(BaseModel):
     Safe public representation of a persisted Roadmap.
 
     Fields:
+    - id            : Internal DB primary key.
     - goal          : The user's primary goal.
     - duration_days : Total intended duration of the roadmap in days.
     - summary       : Short, motivating summary of the overall plan.
@@ -302,7 +303,6 @@ class RoadmapResponse(BaseModel):
     - updated_at    : When the roadmap was last updated (UTC).
 
     Explicitly excluded:
-    - id            : Internal DB primary key.
     - user_id       : Internal ownership field. The client must NEVER
                       receive or supply this. Ownership is always derived
                       from the authenticated User.
@@ -310,6 +310,10 @@ class RoadmapResponse(BaseModel):
                       is exposed via the `phases` field instead.
     """
 
+    id: int = Field(
+        ...,
+        description="Internal DB primary key.",
+    )
     goal: str = Field(
         ...,
         min_length=MIN_GOAL_LEN,

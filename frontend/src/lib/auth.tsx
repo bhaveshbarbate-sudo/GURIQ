@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { getMe, hasToken, login, removeToken, setToken, signup } from "./api";
+import { getMe, hasToken, login, logout, removeToken, setToken, signup } from "./api";
 import { UserResponse } from "./types";
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
@@ -11,7 +11,7 @@ interface AuthContextValue {
   status: AuthStatus;
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string, fullName?: string) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   refresh: () => Promise<void>;
 }
 
@@ -43,6 +43,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const refresh = useCallback(async () => {
+    // On refresh failure (e.g., refresh token expired/revoked),
+    // fetchMe will return null and we go to unauthenticated state.
     applyAuthResult(await fetchMe());
   }, [applyAuthResult]);
 
@@ -84,7 +86,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [refresh]
   );
 
-  const handleLogout = useCallback(() => {
+  const handleLogout = useCallback(async () => {
+    // Call the backend to revoke the refresh token and clear the cookie
+    await logout();
     removeToken();
     setUser(null);
     setStatus("unauthenticated");

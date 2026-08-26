@@ -38,6 +38,24 @@ class User(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+    progress = relationship(
+        "UserProgress",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+    achievements = relationship(
+        "UserAchievement",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
+    weekly_reviews = relationship(
+        "WeeklyReview",
+        back_populates="user",
+        uselist=False,
+        cascade="all, delete-orphan",
+    )
 
 
 class Profile(Base):

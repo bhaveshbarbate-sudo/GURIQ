@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 
 from app.database.session import SessionLocal
 from app.modules.ai.memory import memory as ai_memory
+from app.modules.ai.persistence import create_conversation
 from app.modules.onboarding.models import (
     ONBOARDING_STAGE_GOAL,
     ONBOARDING_STAGE_IDENTITY,
@@ -81,17 +82,15 @@ def _get_session() -> Session:
     return SessionLocal()
 
 
-def _new_conversation_id() -> str:
+def _create_onboarding_conversation(session: Session, user: User) -> str:
     """
-    Generate a new opaque conversation ID.
+    Create a new database-backed conversation for onboarding.
 
-    Uses the AI memory module's ID generator so the format is
-    consistent with /api/v1/ai/chat conversation IDs.
-
-    Returns:
-        A new conversation ID string.
+    Returns the integer conversation ID as a string for storage in
+    OnboardingState.conversation_id.
     """
-    return ai_memory.new_conversation_id()
+    conversation = create_conversation(session, user, title="Onboarding Conversation")
+    return str(conversation.id)
 
 
 def _next_stage(current: Optional[str]) -> str:
@@ -252,17 +251,17 @@ def start_onboarding(user: User) -> OnboardingState:
         # Transition not_started -> in_progress.
         state.status = ONBOARDING_STATUS_IN_PROGRESS
         state.current_stage = ONBOARDING_STAGE_IDENTITY
-        state.conversation_id = _new_conversation_id()
+        state.conversation_id = _create_onboarding_conversation(session, user)
         state.started_at = datetime.utcnow()
         state.completed_at = None
 
         try:
             session.commit()
-        except SQLAlchemyError:
+        except Exception as e:
             session.rollback()
-            raise OnboardingPersistenceError(
-                "Failed to persist onboarding state."
-            )
+            print(f"ERROR: Exception in onboarding operation: {e}")
+            logger.error(f"ERROR: Exception in onboarding operation: {e}")
+            raise
         session.refresh(state)
         return state
     except (InvalidOnboardingTransition, OnboardingPersistenceError):
@@ -354,7 +353,7 @@ def advance_onboarding(
         if state.status == ONBOARDING_STATUS_NOT_STARTED:
             state.status = ONBOARDING_STATUS_IN_PROGRESS
             state.current_stage = ONBOARDING_STAGE_IDENTITY
-            state.conversation_id = _new_conversation_id()
+            state.conversation_id = _create_onboarding_conversation(session, user)
             state.started_at = datetime.utcnow()
             state.completed_at = None
 
@@ -379,11 +378,11 @@ def advance_onboarding(
 
         try:
             session.commit()
-        except SQLAlchemyError:
+        except Exception as e:
             session.rollback()
-            raise OnboardingPersistenceError(
-                "Failed to persist onboarding state."
-            )
+            print(f"ERROR: Exception in onboarding operation: {e}")
+            logger.error(f"ERROR: Exception in onboarding operation: {e}")
+            raise
         session.refresh(state)
         return state
     except (InvalidOnboardingTransition, OnboardingPersistenceError):
@@ -429,10 +428,20 @@ def complete_onboarding(user: User) -> OnboardingState:
         ValueError: If user is None.
         OnboardingPersistenceError: If the database operation fails.
     """
+    print(f"DEBUG: complete_onboarding called with user {user.id if user else None}")
     if user is None:
         raise ValueError("User must not be None.")
 
+    print("DEBUG: About to get session")
     session: Session = _get_session()
+    print(f"DEBUG: Got session: {session}")
+    print(f"DEBUG: Session bind: {session.get_bind()}")
+    print(f"DEBUG: Session bind engine URL: {session.get_bind().url}")
+    from sqlalchemy import inspect
+    bind = session.get_bind()
+    inspector = inspect(bind)
+    tables = inspector.get_table_names()
+    print(f"DEBUG: Tables in bind: {tables}")
     try:
         state = (
             session.query(OnboardingState)
@@ -470,21 +479,23 @@ def complete_onboarding(user: User) -> OnboardingState:
 
         try:
             session.commit()
-        except SQLAlchemyError:
+        except Exception as e:
             session.rollback()
-            raise OnboardingPersistenceError(
-                "Failed to persist onboarding state."
-            )
+            print(f"ERROR: Exception in onboarding operation: {e}")
+            logger.error(f"ERROR: Exception in onboarding operation: {e}")
+            raise
         session.refresh(state)
         return state
     except OnboardingPersistenceError:
         raise
-    except SQLAlchemyError:
+    except SQLAlchemyError as e:
         try:
             session.rollback()
         except Exception:
             pass
-        raise OnboardingPersistenceError("Failed to complete onboarding.")
+        print(f"ERROR: SQLAlchemyError in complete_onboarding: {type(e).__name__}: {e}")
+        logger.error(f"ERROR: SQLAlchemyError in complete_onboarding: {type(e).__name__}: {e}")
+        raise OnboardingPersistenceError("Failed to complete onboarding.") from e
     finally:
         session.close()
 

@@ -40,6 +40,7 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.core.dependencies import get_current_user
+from app.core.rate_limiter import rate_limit_ai, rate_limit_general
 from app.modules.onboarding.integration import (
     OnboardingIncompleteError,
     complete_onboarding_and_generate_roadmap,
@@ -100,6 +101,7 @@ def _state_to_response(state) -> OnboardingStateResponse:
     response_model=OnboardingStateResponse,
     status_code=status.HTTP_200_OK,
     summary="Get current authenticated user's onboarding state",
+    dependencies=[Depends(rate_limit_general)],
     description=(
         "Returns the onboarding state belonging to the currently "
         "authenticated user. Requires a valid Bearer JWT in the "
@@ -331,6 +333,7 @@ def post_onboarding_advance(
     response_model=OnboardingStateResponse,
     status_code=status.HTTP_200_OK,
     summary="Complete onboarding for the current authenticated user",
+    dependencies=[Depends(rate_limit_ai)],
     description=(
         "Completes onboarding for the currently authenticated user. "
         "Requires a valid Bearer JWT in the `Authorization` header. "

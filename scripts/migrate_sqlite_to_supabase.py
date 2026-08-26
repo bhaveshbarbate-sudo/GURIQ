@@ -207,14 +207,14 @@ def quote_column(col: str, table: str) -> str:
 
 def serialize_json_for_pg(value: Any) -> Any:
     """Ensure a value is a Python dict/list so SQLAlchemy serializes it as JSONB.
-    Wrap with Psycopg2Json to ensure proper JSONB serialization."""
+    Returns the parsed Python object; SQLAlchemy handles the JSONB conversion."""
     if value is None:
         return None
     parsed = normalize_json(value)
     if isinstance(parsed, (dict, list)):
-        return Psycopg2Json(parsed)
+        return parsed
     # Fall back to wrapping non-JSON content
-    return Psycopg2Json({"_raw": str(parsed)})
+    return {"_raw": str(parsed)}
 
 
 def coerce_booleans(row: Dict[str, Any], table: str) -> Dict[str, Any]:

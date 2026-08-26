@@ -1,10 +1,17 @@
 # Environment / secrets
+# Ignore actual env files but keep .env.example files tracked
 .env
-.env.*
-!.env.example
+.env.local
+.env.production
+.env.development
 backend/.env
+backend/.env.local
 frontend/.env
 frontend/.env.local
+# Allow .env.example files to be tracked
+!backend/.env.example
+!frontend/.env.example
+!/.env.example
 
 # Python
 __pycache__/
@@ -45,3 +52,4 @@ frontend_backup/
 *.tsbuildinfo
 # Graphify generated knowledge graph
 graphify-out/
+.vercel

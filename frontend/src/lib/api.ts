@@ -9,6 +9,7 @@ import {
   EvaluationListResponse,
   EvaluationResponse,
   LoginRequest,
+  MemorySearchResponse,
   MissionAttemptResponse,
   MissionCompleteResponse,
   MissionCreateResponse,
@@ -33,27 +34,67 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+// Access token is stored in-memory only (never in localStorage).
+// Refresh token is stored in an HttpOnly cookie by the backend.
+let accessToken: string | null = null;
+
+/**
+ * Get the current access token.
+ * @returns The in-memory access token, or null if not set.
+ */
 export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem("guriq_token");
+  return accessToken;
 }
 
+/**
+ * Check whether an access token is currently held in memory.
+ * @returns True if an access token exists.
+ */
 export function hasToken(): boolean {
-  return !!getToken();
+  return !!accessToken;
 }
 
+/**
+ * Set the access token in memory.
+ * @param token The access token to store, or null to clear.
+ */
 export function setToken(token: string | null): void {
-  if (typeof window === "undefined") return;
-  if (token) {
-    localStorage.setItem("guriq_token", token);
-  } else {
-    localStorage.removeItem("guriq_token");
-  }
+  accessToken = token;
 }
 
+/**
+ * Remove the access token from memory.
+ */
 export function removeToken(): void {
-  if (typeof window === "undefined") return;
-  localStorage.removeItem("guriq_token");
+  accessToken = null;
+}
+
+export async function refreshAccessToken(): Promise<string | null> {
+  /**
+   * Attempt to refresh the access token using the refresh cookie.
+   * The refresh token is sent automatically by the browser via the
+   * HttpOnly cookie. On success, the backend returns a new access token
+   * (and sets a new refresh cookie). On failure, we clear the access
+   * token and throw.
+   */
+  try {
+    const response = await fetch(`${API_URL}/api/v1/auth/refresh`, {
+      method: "POST",
+      credentials: "include", // Important: allows browser to send HttpOnly cookie
+    });
+
+    if (!response.ok) {
+      removeToken();
+      return null;
+    }
+
+    const data: TokenResponse = await response.json();
+    setToken(data.access_token);
+    return data.access_token;
+  } catch {
+    removeToken();
+    return null;
+  }
 }
 
 async function request<T>(
@@ -73,22 +114,40 @@ async function request<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
+  // Include credentials so the browser sends the HttpOnly refresh cookie
+  // when needed (e.g., for the refresh endpoint)
   const response = await fetch(url, {
     ...options,
+    credentials: "include",
     headers,
   });
 
-  if (response.status === 401) {
-    const hadToken = !!token;
-    removeToken();
-    // Only hard-redirect when the user believed they were signed in (had a
-    // token that turned out invalid/expired). Anonymous callers on public
-    // pages must never be bounced to /login.
-    if (hadToken && typeof window !== "undefined") {
-      window.dispatchEvent(new Event("guriq:unauthorized"));
+  // Handle 401: try to refresh the token once
+  if (response.status === 401 && token) {
+    // Attempt a single refresh
+    const newToken = await refreshAccessToken();
+    if (newToken) {
+      // Retry the original request once with the new token
+      headers.Authorization = `Bearer ${newToken}`;
+      const retryResponse = await fetch(url, {
+        ...options,
+        credentials: "include",
+        headers,
+      });
+      return _handleResponse<T>(retryResponse);
     }
+    // Refresh failed: clear auth state
+    removeToken();
+    window.dispatchEvent(new Event("guriq:unauthorized"));
+  } else if (response.status === 401) {
+    // No token was present to begin with — let public pages work
+    removeToken();
   }
 
+  return _handleResponse<T>(response);
+}
+
+async function _handleResponse<T>(response: Response): Promise<T> {
   const contentType = response.headers.get("content-type") || "";
   let data: unknown;
 
@@ -144,6 +203,17 @@ export async function login(body: LoginRequest): Promise<TokenResponse> {
   });
 }
 
+export async function logout(): Promise<void> {
+  try {
+    await request<{ message: string }>("/api/v1/auth/logout", {
+      method: "POST",
+    });
+  } catch {
+    // Even if the API call fails, we clear the in-memory token
+    removeToken();
+  }
+}
+
 export async function getMe(): Promise<UserResponse> {
   return request<UserResponse>("/api/v1/users/me");
 }
@@ -177,6 +247,30 @@ export async function verifyAI(): Promise<AIVerifyResponse> {
     method: "POST",
     body: JSON.stringify({}),
   });
+}
+
+// -------------------- Memory --------------------
+
+export interface MemorySearchParams {
+  q: string;
+  node_type?: string | null;
+  limit?: number;
+  threshold?: number;
+}
+
+export async function searchMemory(params: MemorySearchParams): Promise<MemorySearchResponse> {
+  const searchParams = new URLSearchParams();
+  searchParams.set("q", params.q);
+  if (params.node_type) {
+    searchParams.set("node_type", params.node_type);
+  }
+  if (params.limit !== undefined) {
+    searchParams.set("limit", String(params.limit));
+  }
+  if (params.threshold !== undefined) {
+    searchParams.set("threshold", String(params.threshold));
+  }
+  return request<MemorySearchResponse>(`/api/v1/memory/search?${searchParams.toString()}`);
 }
 
 // -------------------- AI Conversations --------------------
