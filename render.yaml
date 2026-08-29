@@ -6,7 +6,7 @@ services:
     region: oregon
     rootDir: backend
     buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port ${PORT}
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -19,6 +19,6 @@ services:
       - key: AI_PROVIDER
         value: groq
       - key: CORS_ORIGINS
-        value: https://guriq-frontend.vercel.app,*.guriq-frontend.vercel.app
+        value: https://guriq-frontend-guriq.vercel.app,https://guriq-frontend.vercel.app,*.guriq-frontend.vercel.app
       - key: DEBUG
         value: "false"
