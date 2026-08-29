@@ -19,6 +19,6 @@ services:
       - key: AI_PROVIDER
         value: groq
       - key: CORS_ORIGINS
-        value: https://guriq-frontend-9smk3pv6y-guriq.vercel.app
+        value: https://guriq-frontend.vercel.app,*.guriq-frontend.vercel.app
       - key: DEBUG
         value: "false"
