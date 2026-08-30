@@ -164,7 +164,7 @@ def get_current_user(
 # Public dependency: get_db
 # ---------------------------------------------------------------------------
 
-def get_db(request: Request) -> Generator[Session, None, None]:
+def get_db(request: Request = None) -> Generator[Session, None, None]:  # type: ignore[assignment]
     """
     FastAPI dependency that provides a database session for the request scope.
     Configures RLS context based on the authenticated user from request state.
@@ -173,15 +173,22 @@ def get_db(request: Request) -> Generator[Session, None, None]:
     RLS context is set using SET LOCAL for transaction-scoping to prevent
     connection pooling leaks.
 
+    This function works in two contexts:
+    1. As a FastAPI dependency: FastAPI injects the Request object, and we
+       extract the user_id from request.state to configure RLS.
+    2. As a direct call (e.g., in service layer): called without arguments,
+       and we skip RLS context setting (suitable for service layer).
+
     Yields:
-        A SQLAlchemy Session object with RLS context configured.
+        A SQLAlchemy Session object with RLS context configured (when called via FastAPI).
     """
     session = SessionLocal()
     try:
-        # Get user ID from request state (set by get_current_user)
-        user_id = getattr(request.state, 'user_id', None)
-        # Set the PostgreSQL session variable for RLS (transaction-local)
-        set_user_context(session, user_id)
+        # Get user ID from request state (set by get_current_user) if request is provided
+        user_id = getattr(request.state, 'user_id', None) if request is not None else None
+        # Set the PostgreSQL session variable for RLS (transaction-local) if we have a user_id
+        if user_id is not None:
+            set_user_context(session, user_id)
         yield session
     finally:
         session.close()

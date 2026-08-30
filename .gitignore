@@ -53,3 +53,4 @@ frontend_backup/
 # Graphify generated knowledge graph
 graphify-out/
 .vercel
+.env*

@@ -1,0 +1,22 @@
+# Test dependencies for GURIQ backend
+# Install with: pip install -r requirements-test.txt
+
+# Core testing framework
+pytest>=7.4.0
+
+# Pytest plugins for better testing
+pytest-cov>=4.1.0              # Coverage reporting
+pytest-timeout>=2.2.0           # Timeout for tests
+pytest-xdist>=3.5.0            # Parallel test execution
+
+# Benchmarking for performance tests
+pytest-benchmark>=4.0.0
+
+# HTTP client for API testing (already in requirements.txt, listed here for clarity)
+httpx>=0.25.0                  # Required for TestClient
+
+# Development tools (linting)
+ruff>=0.1.0                    # Fast Python linter
+
+# Type checking tools
+mypy>=1.7.0                    # Optional type checker for CI
