@@ -6,6 +6,7 @@ from .api.v1.router import api_router
 from .core.rate_limiter import init_rate_limiter, shutdown_rate_limiter, register_rate_limit_exception_handler
 import subprocess
 import sys
+import os
 
 # ---------------------------------------------------------------------------
 # SQLite JSONB compilation shim
@@ -87,10 +88,14 @@ def _run_alembic_upgrade() -> None:
     which is the desired fail-fast behavior for production.
     """
     try:
-        # Run alembic from the backend directory where alembic.ini lives
+        # alembic.ini lives in the project root, one level above the
+        # backend/ directory (which is Render's rootDir). Run alembic
+        # from the project root.
+        cwd = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        # app/main.py -> backend/app/main.py -> backend -> project root
         result = subprocess.run(
             [sys.executable, "-m", "alembic", "upgrade", "head"],
-            cwd="backend",
+            cwd=cwd,
             capture_output=True,
             text=True,
             timeout=120,
