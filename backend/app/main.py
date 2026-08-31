@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 from .config import Settings
 from .api.v1.router import api_router
 from .core.rate_limiter import init_rate_limiter, shutdown_rate_limiter, register_rate_limit_exception_handler
+import subprocess
+import sys
 
 # ---------------------------------------------------------------------------
 # SQLite JSONB compilation shim
@@ -75,9 +77,41 @@ from .modules.ai import models as ai_models
 # removed because alembic upgrade head is the source of truth for schema:
 # Base.metadata.create_all(engine)
 
+def _run_alembic_upgrade() -> None:
+    """
+    Run alembic upgrade head on application startup.
+
+    This ensures the production database schema is up-to-date before
+    the application begins serving requests. If the migration fails,
+    the exception is raised and the application will not start,
+    which is the desired fail-fast behavior for production.
+    """
+    try:
+        # Run alembic from the backend directory where alembic.ini lives
+        result = subprocess.run(
+            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            cwd="backend",
+            capture_output=True,
+            text=True,
+            timeout=120,
+        )
+        if result.returncode != 0:
+            raise RuntimeError(
+                f"alembic upgrade head failed (exit {result.returncode}): "
+                f"{result.stderr.strip() or result.stdout.strip()}"
+            )
+    except subprocess.TimeoutExpired:
+        raise RuntimeError("alembic upgrade head timed out after 120 seconds")
+    except FileNotFoundError:
+        raise RuntimeError("alembic command not found — ensure it is installed")
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # Startup
+    if not Settings().DEBUG:
+        # Run migrations before starting the app in production
+        _run_alembic_upgrade()
     await init_rate_limiter()
     yield
     # Shutdown
