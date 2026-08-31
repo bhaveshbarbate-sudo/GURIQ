@@ -4,9 +4,9 @@ from contextlib import asynccontextmanager
 from .config import Settings
 from .api.v1.router import api_router
 from .core.rate_limiter import init_rate_limiter, shutdown_rate_limiter, register_rate_limit_exception_handler
-import subprocess
-import sys
+import logging
 import os
+import sys
 
 # ---------------------------------------------------------------------------
 # SQLite JSONB compilation shim
@@ -78,6 +78,9 @@ from .modules.ai import models as ai_models
 # removed because alembic upgrade head is the source of truth for schema:
 # Base.metadata.create_all(engine)
 
+_alembic_logger = logging.getLogger("app.alembic")
+
+
 def _run_alembic_upgrade() -> None:
     """
     Run alembic upgrade head on application startup.
@@ -86,29 +89,69 @@ def _run_alembic_upgrade() -> None:
     the application begins serving requests. If the migration fails,
     the exception is raised and the application will not start,
     which is the desired fail-fast behavior for production.
+
+    Implementation note: We invoke Alembic via its Python API rather
+    than shelling out to ``python -m alembic upgrade head``. The
+    subprocess approach broke in production because Render runs the
+    service with ``rootDir: backend``, which means the working
+    directory during startup is ``<repo>/backend``. Alembic then
+    looked for ``./alembic.ini`` in that directory and raised
+    ``No 'script_location' key found in configuration``.
+
+    Using the Python API sidesteps every cwd / argv / sys.executable
+    / sys.path concern: we point Alembic at the absolute path of the
+    ``alembic.ini`` file directly, set ``script_location`` to the
+    absolute ``alembic/`` directory, and pass ``DATABASE_URL`` to
+    the config in-process.
     """
-    try:
-        # alembic.ini lives in the project root, one level above the
-        # backend/ directory (which is Render's rootDir). Run alembic
-        # from the project root.
-        cwd = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        # app/main.py -> backend/app/main.py -> backend -> project root
-        result = subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "head"],
-            cwd=cwd,
-            capture_output=True,
-            text=True,
-            timeout=120,
+    from alembic.config import Config as _AlembicConfig
+    from alembic import command as _alembic_command
+
+    # Resolve the absolute path to alembic.ini regardless of cwd.
+    # Path layout: <root>/backend/app/main.py -> <root>/alembic.ini
+    backend_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    repo_root = os.path.dirname(backend_dir)
+    alembic_ini = os.path.join(repo_root, "alembic.ini")
+    alembic_dir = os.path.join(repo_root, "alembic")
+
+    if not os.path.isfile(alembic_ini):
+        raise RuntimeError(
+            f"alembic.ini not found at expected location: {alembic_ini}. "
+            f"Ensure alembic.ini exists at the repository root."
         )
-        if result.returncode != 0:
-            raise RuntimeError(
-                f"alembic upgrade head failed (exit {result.returncode}): "
-                f"{result.stderr.strip() or result.stdout.strip()}"
-            )
-    except subprocess.TimeoutExpired:
-        raise RuntimeError("alembic upgrade head timed out after 120 seconds")
-    except FileNotFoundError:
-        raise RuntimeError("alembic command not found — ensure it is installed")
+    if not os.path.isdir(alembic_dir):
+        raise RuntimeError(
+            f"alembic/ directory not found at expected location: {alembic_dir}. "
+            f"Ensure the alembic migrations directory exists at the repository root."
+        )
+
+    # Build the Alembic Config pointing at the absolute paths.
+    cfg = _AlembicConfig(alembic_ini)
+    cfg.set_main_option("script_location", alembic_dir)
+
+    # Pass DATABASE_URL through so env.py doesn't have to rely on a
+    # .env file (Render injects DATABASE_URL as a real env var).
+    database_url = os.getenv("DATABASE_URL")
+    if database_url:
+        # Escape % characters for configparser interpolation
+        cfg.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+
+    # Make the backend package importable for env.py (it does
+    # ``from app.database.base import Base``).
+    if backend_dir not in sys.path:
+        sys.path.insert(0, backend_dir)
+
+    try:
+        _alembic_logger.info(
+            "Running alembic upgrade head (config=%s, script_location=%s)",
+            alembic_ini,
+            alembic_dir,
+        )
+        _alembic_command.upgrade(cfg, "head")
+    except Exception as exc:
+        raise RuntimeError(
+            f"alembic upgrade head failed: {exc}"
+        ) from exc
 
 
 @asynccontextmanager
