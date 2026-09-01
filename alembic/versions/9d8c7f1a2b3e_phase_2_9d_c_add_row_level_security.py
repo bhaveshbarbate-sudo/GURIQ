@@ -46,6 +46,39 @@ def _create_user_isolation_policy(table_name: str, user_id_column: str = 'user_i
         ''')
 
 
+def _create_join_based_isolation_policy(
+    table_name: str,
+    join_table: str,
+    join_column: str,
+    target_column: str,
+) -> None:
+    """Create a user isolation policy for tables that don't have a direct
+    ``user_id`` column but are linked to a parent table that does (e.g.
+    ``messages`` -> ``conversations.user_id`` via ``conversation_id``,
+    ``roadmap_phases`` -> ``roadmaps.user_id`` via ``roadmap_id``).
+    """
+    if _is_postgresql():
+        policy_name = f'rls_{table_name}_user_isolation'
+        op.execute(f'''
+            CREATE POLICY {policy_name} ON {table_name}
+            FOR ALL
+            USING (
+                EXISTS (
+                    SELECT 1 FROM {join_table}
+                    WHERE {join_table}.id = {table_name}.{join_column}
+                      AND {join_table}.{target_column}::int = current_setting('app.current_user_id', true)::int
+                )
+            )
+            WITH CHECK (
+                EXISTS (
+                    SELECT 1 FROM {join_table}
+                    WHERE {join_table}.id = {table_name}.{join_column}
+                      AND {join_table}.{target_column}::int = current_setting('app.current_user_id', true)::int
+                )
+            )
+        ''')
+
+
 def _create_service_bypass_policy(table_name: str) -> None:
     """Create a policy to allow service operations (when no user context is set)."""
     if _is_postgresql():
@@ -88,12 +121,27 @@ def upgrade() -> None:
     for table in user_tables:
         _enable_rls_on_table(table)
 
+    # Tables that don't have a direct user_id column. Their RLS policy
+    # must JOIN through a parent table that does.
+    #   messages      -> conversations.user_id (via messages.conversation_id)
+    #   roadmap_phases -> roadmaps.user_id    (via roadmap_phases.roadmap_id)
+    join_based_tables = {
+        'messages': ('conversations', 'conversation_id', 'user_id'),
+        'roadmap_phases': ('roadmaps', 'roadmap_id', 'user_id'),
+    }
+
     # Create user isolation policies for all tables
-    # Special handling for users table (self-referential)
+    # Special handling for users table (self-referential) and the two
+    # join-based tables (no direct user_id column).
     for table in user_tables:
         if table == 'users':
             # For users table, users can only see their own record
             _create_user_isolation_policy(table, 'id')
+        elif table in join_based_tables:
+            join_table, join_column, target_column = join_based_tables[table]
+            _create_join_based_isolation_policy(
+                table, join_table, join_column, target_column
+            )
         else:
             # For all other tables, use the user_id foreign key
             _create_user_isolation_policy(table, 'user_id')

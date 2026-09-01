@@ -33,7 +33,13 @@ def upgrade() -> None:
     sa.CheckConstraint("node_type IN ('attempt','evaluation','goal','insight','lesson','mission','reflection','skill')", name='ck_memory_nodes_node_type_valid'),
     sa.ForeignKeyConstraint(['user_id'], ['users.id'], ondelete='CASCADE'),
     sa.PrimaryKeyConstraint('id'),
-    sa.UniqueConstraint('user_id', 'node_type', 'node_id', name='uq_memory_nodes_owner_source')
+    sa.UniqueConstraint('user_id', 'node_type', 'node_id', name='uq_memory_nodes_owner_source'),
+    # Composite unique (user_id, id) required so downstream FKs from
+    # memory_edges/memory_overlays can reference memory_nodes(user_id, id)
+    # for cross-user integrity (migration f56a9d347469). PostgreSQL needs an
+    # explicit unique constraint to allow a composite foreign key reference;
+    # id alone being the PK is not sufficient for (user_id, id).
+    sa.UniqueConstraint('user_id', 'id', name='uq_memory_nodes_user_id_id')
     )
     op.create_index(op.f('ix_memory_nodes_id'), 'memory_nodes', ['id'], unique=False)
     op.create_index('ix_memory_nodes_node_type', 'memory_nodes', ['node_type'], unique=False)
