@@ -1,0 +1,16 @@
+# Dependencies
+node_modules
+
+# Build artifacts
+.next
+out
+
+# Local environment files (never deploy secrets)
+.env.local
+.env
+.env.production
+.env.development
+
+# IDE / OS files
+.DS_Store
+*.log

@@ -1,0 +1,56 @@
+warning: in the working copy of 'alembic/versions/f56a9d347469_phase_2_9d_a_add_cross_user_integrity_.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/database/base.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/database/connection.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/modules/evaluations/models.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/modules/onboarding/integration.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/modules/roadmap/models.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/modules/roadmap/schemas.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'backend/app/modules/users/models.py', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/package-lock.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/package.json', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/app/layout.tsx', LF will be replaced by CRLF the next time Git touches it
+warning: in the working copy of 'frontend/src/lib/types.ts', LF will be replaced by CRLF the next time Git touches it
+ .gitignore                                         |  12 [32m+[m[31m-[m
+ ...47469_phase_2_9d_a_add_cross_user_integrity_.py | 227 [32m++++++++[m[31m------[m
+ backend/.env.example                               |  80 [32m++++[m[31m-[m
+ backend/app/__init__.py                            |   1 [32m+[m
+ backend/app/api/v1/router.py                       |   8 [32m+[m
+ backend/app/config.py                              |  79 [32m+++[m[31m--[m
+ backend/app/core/security.py                       |  65 [32m+++[m[31m-[m
+ backend/app/database/base.py                       |   4 [32m+[m[31m-[m
+ backend/app/database/connection.py                 |   5 [31m-[m
+ backend/app/main.py                                | 178 [32m++++++++++[m[31m-[m
+ backend/app/modules/ai/providers.py                |   5 [32m+[m[31m-[m
+ backend/app/modules/ai/router.py                   |   7 [32m+[m
+ backend/app/modules/auth/models.py                 |  56 [32m++++[m
+ backend/app/modules/auth/router.py                 | 281 [32m+++++++++++++++[m[31m--[m
+ backend/app/modules/auth/schemas.py                |  23 [32m+[m[31m-[m
+ backend/app/modules/auth/service.py                | 336 [32m++++++++++++++++++++[m[31m-[m
+ backend/app/modules/evaluations/models.py          |  47 [32m++[m[31m-[m
+ backend/app/modules/evaluations/router.py          |   3 [32m+[m
+ backend/app/modules/memory/__init__.py             |  19 [32m+[m[31m-[m
+ backend/app/modules/memory/models.py               | 116 [32m++++++[m[31m-[m
+ backend/app/modules/missions/router.py             |   3 [32m+[m
+ backend/app/modules/onboarding/integration.py      |  17 [32m+[m[31m-[m
+ backend/app/modules/onboarding/router.py           |   3 [32m+[m
+ backend/app/modules/onboarding/service.py          |  59 [32m++[m[31m--[m
+ backend/app/modules/roadmap/models.py              |   4 [32m+[m[31m-[m
+ backend/app/modules/roadmap/router.py              |   5 [32m+[m
+ backend/app/modules/roadmap/schemas.py             |   6 [32m+[m[31m-[m
+ backend/app/modules/users/models.py                |  18 [32m++[m
+ backend/app/modules/users/router.py                |   4 [32m+[m
+ backend/requirements.txt                           |   1 [32m+[m
+ frontend/.env.example                              |  15 [32m+[m[31m-[m
+ frontend/next-env.d.ts                             |   2 [32m+[m[31m-[m
+ frontend/package-lock.json                         |  99 [32m+++++[m[31m-[m
+ frontend/package.json                              |   3 [32m+[m
+ frontend/src/app/layout.tsx                        |  18 [32m+[m[31m-[m
+ frontend/src/app/profile/page.tsx                  |   2 [32m+[m[31m-[m
+ frontend/src/app/roadmap/page.tsx                  |   2 [32m+[m[31m-[m
+ frontend/src/lib/api.ts                            | 133 [32m++++++[m[31m--[m
+ frontend/src/lib/auth.tsx                          |  10 [32m+[m[31m-[m
+ frontend/src/lib/flow.ts                           |   2 [32m+[m[31m-[m
+ frontend/src/lib/types.ts                          |  22 [32m++[m
+ scripts/migrate_sqlite_to_supabase.py              |   6 [32m+[m[31m-[m
+ test_chat.py                                       |  19 [31m--[m
+ 43 files changed, 1723 insertions(+), 282 deletions(-)

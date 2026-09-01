@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Frontend-Backend Connectivity Test</title>
+</head>
+<body>
+    <h1>Frontend-Backend Connectivity Test</h1>
+    <div id="status">Testing...</div>
+    <div id="result"></div>
+
+    <script>
+        // Test frontend to backend API connectivity
+        async function testConnectivity() {
+            const statusEl = document.getElementById('status');
+            const resultEl = document.getElementById('result');
+
+            try {
+                // Test health endpoint
+                statusEl.textContent = 'Testing health endpoint...';
+                const healthResponse = await fetch('https://guriq-backend.onrender.com/api/v1/health', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include'
+                });
+
+                if (healthResponse.ok) {
+                    const healthData = await healthResponse.json();
+                    resultEl.innerHTML += `<p>✅ Health check: ${JSON.stringify(healthData)}</p>`;
+                } else {
+                    resultEl.innerHTML += `<p>❌ Health check failed: ${healthResponse.status}</p>`;
+                }
+
+                // Test AI health endpoint
+                statusEl.textContent = 'Testing AI health endpoint...';
+                const aiHealthResponse = await fetch('https://guriq-backend.onrender.com/api/v1/ai/health', {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    credentials: 'include'
+                });
+
+                if (aiHealthResponse.ok) {
+                    const aiHealthData = await aiHealthResponse.json();
+                    resultEl.innerHTML += `<p>✅ AI Health check: ${JSON.stringify(aiHealthData)}</p>`;
+                } else {
+                    resultEl.innerHTML += `<p>❌ AI Health check failed: ${aiHealthResponse.status}</p>`;
+                }
+
+                statusEl.textContent = 'Test completed!';
+
+            } catch (error) {
+                resultEl.innerHTML += `<p>❌ Error: ${error.message}</p>`;
+                statusEl.textContent = 'Test failed!';
+            }
+        }
+
+        // Run test when page loads
+        window.onload = testConnectivity;
+    </script>
+</body>
+</html>

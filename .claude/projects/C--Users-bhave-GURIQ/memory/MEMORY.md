@@ -1,0 +1,2 @@
+- [Task 2: Database Productionization](task2-database-productionization.md) — PostgreSQL/pgvector work completed Aug 23
+- [Task 1: AI Provider Integration](task1-ai-provider-integration.md) — Real Groq provider verification completed
