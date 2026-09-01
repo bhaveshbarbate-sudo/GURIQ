@@ -50,10 +50,11 @@ class User(Base):
         uselist=False,
         cascade="all, delete-orphan",
     )
+    # weekly_reviews is a one-to-many: a user has at most one
+    # WeeklyReview per week_start_date but can have many weeks overall.
     weekly_reviews = relationship(
         "WeeklyReview",
         back_populates="user",
-        uselist=False,
         cascade="all, delete-orphan",
     )
 

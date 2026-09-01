@@ -19,7 +19,8 @@ class UserProgressResponse(BaseModel):
     Safe public representation of user progress.
 
     Fields:
-    - id                 : Internal DB primary key.
+    - id                 : Internal DB primary key (None when no progress
+                            row has been persisted yet for the user).
     - growth_score       : Computed growth score (0-100).
     - xp                 : Total experience points.
     - level              : Current level derived from XP.
@@ -33,7 +34,11 @@ class UserProgressResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int = Field(..., ge=1, description="Internal DB primary key.")
+    id: Optional[int] = Field(
+        None,
+        ge=1,
+        description="Internal DB primary key (None when no progress row exists yet).",
+    )
     growth_score: int = Field(
         ..., ge=0, le=100, description="Growth score (0-100)."
     )
@@ -52,9 +57,11 @@ class UserAchievementResponse(BaseModel):
     Safe public representation of user achievements.
 
     Fields:
-    - id           : Internal DB primary key.
+    - id           : Internal DB primary key (None when no achievements
+                     row has been persisted yet for the user).
     - unlocked     : Map of achievement_key -> unlocked timestamp (ISO string).
-    - created_at   : When the achievement record was created.
+    - created_at   : When the achievement record was created (None when no
+                     achievements row exists yet).
 
     Explicitly excluded:
     - user_id      : Internal ownership field.
@@ -62,12 +69,17 @@ class UserAchievementResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
-    id: int = Field(..., ge=1, description="Internal DB primary key.")
+    id: Optional[int] = Field(
+        None,
+        ge=1,
+        description="Internal DB primary key (None when no achievements row exists yet).",
+    )
     unlocked: dict = Field(
         ..., description="Map of achievement_key -> unlocked timestamp."
     )
-    created_at: datetime = Field(
-        ..., description="When the achievement record was created."
+    created_at: Optional[datetime] = Field(
+        None,
+        description="When the achievement record was created (None when no row exists yet).",
     )
 
 

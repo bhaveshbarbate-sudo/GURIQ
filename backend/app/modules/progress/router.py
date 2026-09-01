@@ -11,7 +11,7 @@ Endpoints:
 
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -31,11 +31,16 @@ from app.schemas.user_progress import (
 router = APIRouter(tags=["progress"])
 
 
-def _progress_to_response(progress: UserProgress) -> UserProgressResponse:
-    """Convert UserProgress ORM to response."""
+def _progress_to_response(progress: Optional[UserProgress]) -> UserProgressResponse:
+    """Convert UserProgress ORM to response.
+
+    When ``progress`` is None the user has no progress row yet, so we
+    return safe defaults with ``id=None`` to reflect the absence of a
+    persisted row (the response schema requires id >= 1 when present).
+    """
     if progress is None:
         return UserProgressResponse(
-            id=0,
+            id=None,
             growth_score=0,
             xp=0,
             level=1,
@@ -52,8 +57,19 @@ def _progress_to_response(progress: UserProgress) -> UserProgressResponse:
     )
 
 
-def _achievement_to_response(a: UserAchievement) -> UserAchievementResponse:
-    """Convert UserAchievement ORM to response."""
+def _achievement_to_response(a: Optional[UserAchievement]) -> UserAchievementResponse:
+    """Convert UserAchievement ORM to response.
+
+    When ``a`` is None the user has no achievements row yet, so we
+    return an empty map with ``id=None`` and ``created_at=None`` to
+    reflect the absence of a persisted row.
+    """
+    if a is None:
+        return UserAchievementResponse(
+            id=None,
+            unlocked={},
+            created_at=None,
+        )
     return UserAchievementResponse(
         id=a.id,
         unlocked=a.unlocked or {},
@@ -103,16 +119,6 @@ def get_user_progress(
     Response excludes internal fields (user_id, timestamps).
     """
     progress = db.query(UserProgress).filter(UserProgress.user_id == current_user.id).first()
-    if progress is None:
-        # Return defaults for new users
-        return UserProgressResponse(
-            id=0,
-            growth_score=0,
-            xp=0,
-            level=1,
-            current_streak=0,
-            longest_streak=0,
-        )
     return _progress_to_response(progress)
 
 
@@ -137,12 +143,6 @@ def get_user_achievements(
     achievements = (
         db.query(UserAchievement).filter(UserAchievement.user_id == current_user.id).first()
     )
-    if achievements is None:
-        return UserAchievementResponse(
-            id=0,
-            unlocked={},
-            created_at=datetime.utcnow(),
-        )
     return _achievement_to_response(achievements)
 
 

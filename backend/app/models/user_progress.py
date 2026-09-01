@@ -20,6 +20,7 @@ from sqlalchemy import (
     ForeignKey,
     Text,
     CheckConstraint,
+    UniqueConstraint,
 )
 from sqlalchemy.orm import relationship
 from sqlalchemy.dialects import postgresql
@@ -139,10 +140,13 @@ class WeeklyReview(Base):
     __tablename__ = "weekly_reviews"
 
     id = Column(Integer, primary_key=True, index=True)
+    # NOTE: user_id is NOT unique on its own. The production schema
+    # (alembic/versions/8a7c1d5e001_phase_2_9f_growth_progress_system.py)
+    # enforces a COMPOSITE UNIQUE on (user_id, week_start_date) so a user
+    # can have one WeeklyReview per week but many weeks overall.
     user_id = Column(
         Integer,
         ForeignKey("users.id", ondelete="CASCADE"),
-        unique=True,
         nullable=False,
         index=True,
     )
@@ -173,8 +177,11 @@ class WeeklyReview(Base):
     user = relationship("User", back_populates="weekly_reviews")
 
     __table_args__ = (
-        # Idempotent rerun: rerun overwrites same (user_id, week_start_date)
-        # enforced at app layer; DB unique not strictly needed but helpful.
+        # Mirror the composite UNIQUE constraint declared by the production
+        # migration (alembic/versions/8a7c1d5e001_*). One WeeklyReview per
+        # (user_id, week_start_date); multiple weeks per user are allowed.
+        UniqueConstraint("user_id", "week_start_date",
+                         name="uq_weekly_reviews_user_week"),
     )
 
     def __repr__(self) -> str:
