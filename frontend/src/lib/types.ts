@@ -319,6 +319,25 @@ export interface WeeklyReviewResponse {
   generated_at: string;
 }
 
+// -------------------- Introduction --------------------
+
+export interface IntroductionSubmitRequest {
+  name?: string | null;
+  focus_area?: string | null;
+  goal?: string | null;
+  challenge?: string | null;
+  daily_time?: string | null;
+}
+
+export interface IntroductionStateResponse {
+  completed: boolean;
+  name: string | null;
+  focus_area: string | null;
+  goal: string | null;
+  challenge: string | null;
+  daily_time: string | null;
+}
+
 // -------------------- UI / App --------------------
 
 export type LoadingState = "idle" | "loading" | "success" | "error";

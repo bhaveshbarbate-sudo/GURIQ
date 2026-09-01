@@ -1,16 +1,18 @@
-import { getOnboardingState } from "./api";
+import { getOnboardingState, getIntroductionState } from "./api";
 
 /**
  * Determines where a user should land after successful authentication.
  *
- * Flow: auth → onboarding (if incomplete) → dashboard.
- * If the onboarding endpoint cannot be reached we fall back to the dashboard,
- * which itself never leaves the user on a blank screen.
+ * Flow: auth → introduction (if not completed) → onboarding (if incomplete) → dashboard.
  */
-export async function routeAfterAuth(): Promise<"/onboarding" | "/dashboard"> {
+export async function routeAfterAuth(): Promise<string> {
   try {
-    const state = await getOnboardingState();
-    return state.status === "completed" ? "/dashboard" : "/onboarding";
+    const introState = await getIntroductionState();
+    if (!introState.completed) {
+      return "/introduction";
+    }
+    const onboardingState = await getOnboardingState();
+    return onboardingState.status === "completed" ? "/dashboard" : "/onboarding";
   } catch {
     return "/dashboard";
   }

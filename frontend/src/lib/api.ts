@@ -33,6 +33,8 @@ import {
   UserProgressResponse,
   UserResponse,
   WeeklyReviewResponse,
+  IntroductionStateResponse,
+  IntroductionSubmitRequest,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -447,4 +449,19 @@ export async function getUserAchievements(): Promise<UserAchievementResponse> {
 
 export async function getWeeklyReviews(): Promise<WeeklyReviewResponse[]> {
   return request<WeeklyReviewResponse[]>("/api/v1/progress/weekly_reviews");
+}
+
+// -------------------- Introduction --------------------
+
+export async function getIntroductionState(): Promise<IntroductionStateResponse> {
+  return request<IntroductionStateResponse>("/api/v1/introduction/state");
+}
+
+export async function submitIntroduction(
+  body: IntroductionSubmitRequest
+): Promise<IntroductionStateResponse> {
+  return request<IntroductionStateResponse>("/api/v1/introduction/submit", {
+    method: "POST",
+    body: JSON.stringify(body),
+  });
 }

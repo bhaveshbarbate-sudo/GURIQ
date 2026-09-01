@@ -7,6 +7,7 @@ from app.modules.memory.router import router as memory_router
 from app.modules.missions.router import router as missions_router
 from app.modules.onboarding.router import router as onboarding_router
 from app.modules.roadmap.router import router as roadmap_router
+from app.modules.introduction.router import router as introduction_router
 from app.modules.progress.router import router as progress_router
 from app.modules.users.router import router as users_router
 
@@ -39,3 +40,7 @@ api_router.include_router(memory_router, prefix="/memory")
 # Phase 2.9f: Growth & Progress System endpoints (Task 9)
 # (GET /progress, GET /progress/achievements, GET /progress/weekly_reviews)
 api_router.include_router(progress_router, prefix="/progress")
+# Introduction setup endpoint
+api_router.include_router(introduction_router, prefix="/introduction")
+# Introduction setup endpoint
+api_router.include_router(introduction_router, prefix="/introduction")
