@@ -161,6 +161,23 @@ async def lifespan(app: FastAPI):
         # Run migrations before starting the app in production
         _run_alembic_upgrade()
     await init_rate_limiter()
+    # ---------------------------------------------------------------------
+    # Diagnostics (non-secret only): log sanitized database target + version
+    # so production deploys can be debugged without exposing credentials.
+    # ---------------------------------------------------------------------
+    _diag_logger = logging.getLogger("app.startup")
+    try:
+        from urllib.parse import urlparse as _urlparse
+        _s = Settings()
+        _db = _urlparse(_s.DATABASE_URL)
+        _diag_logger.info(
+            "STARTUP-DIAG db_host=%s db_port=%s db_name=%s db_user=%s "
+            "ai_provider=%s auth_cookie_secure=%s debug=%s",
+            _db.hostname, _db.port, _db.path.lstrip("/"), _db.username,
+            _s.AI_PROVIDER, _s.AUTH_COOKIE_SECURE, _s.DEBUG,
+        )
+    except Exception as _exc:
+        _diag_logger.warning("STARTUP-DIAG failed: %s", _exc)
     yield
     # Shutdown
     await shutdown_rate_limiter()
