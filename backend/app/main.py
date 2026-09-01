@@ -136,15 +136,11 @@ def _run_alembic_upgrade() -> None:
         # Escape % characters for configparser interpolation
         cfg.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
-    # Bound the DB connection time so a bad DSN (wrong host/port/credentials)
-    # cannot hang the FastAPI lifespan indefinitely. Default psycopg2 connect
-    # timeout is unlimited which causes uvicorn to sit at "Waiting for
-    # application startup" until Render kills it.
-    connect_timeout = int(os.getenv("ALEMBIC_CONNECT_TIMEOUT", "10"))
-    cfg.set_main_option(
-        "sqlalchemy.connect_args",
-        f"{{'connect_timeout': {connect_timeout}}}",
-    )
+    # Note: ALEMBIC_CONNECT_TIMEOUT is consumed directly by alembic/env.py
+    # (see run_migrations_online), so we don't pass it through cfg here.
+    # Earlier attempts to set sqlalchemy.connect_args via ConfigParser stored
+    # a literal Python source string which ConfigParser passed through to
+    # engine_from_config as a str, breaking dict parsing in create_engine.
 
     # Make the backend package importable for env.py (it does
     # ``from app.database.base import Base``).

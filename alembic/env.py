@@ -83,8 +83,21 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
+    section = config.get_section(config.config_ini_section, {})
+
+    # Pass a bounded psycopg2 connect_timeout when configured. Without this,
+    # a bad DSN (wrong host/port/credentials) can hang the FastAPI lifespan
+    # indefinitely while psycopg2 waits for the TCP connect / auth response.
+    connect_timeout_env = os.getenv("ALEMBIC_CONNECT_TIMEOUT")
+    if connect_timeout_env:
+        try:
+            connect_timeout = int(connect_timeout_env)
+        except ValueError:
+            connect_timeout = 10
+        section["connect_args"] = {"connect_timeout": connect_timeout}
+
     connectable = engine_from_config(
-        config.get_section(config.config_ini_section, {}),
+        section,
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
     )
