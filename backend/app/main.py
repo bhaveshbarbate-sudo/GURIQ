@@ -136,6 +136,16 @@ def _run_alembic_upgrade() -> None:
         # Escape % characters for configparser interpolation
         cfg.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
 
+    # Bound the DB connection time so a bad DSN (wrong host/port/credentials)
+    # cannot hang the FastAPI lifespan indefinitely. Default psycopg2 connect
+    # timeout is unlimited which causes uvicorn to sit at "Waiting for
+    # application startup" until Render kills it.
+    connect_timeout = int(os.getenv("ALEMBIC_CONNECT_TIMEOUT", "10"))
+    cfg.set_main_option(
+        "sqlalchemy.connect_args",
+        f"{{'connect_timeout': {connect_timeout}}}",
+    )
+
     # Make the backend package importable for env.py (it does
     # ``from app.database.base import Base``).
     if backend_dir not in sys.path:
@@ -156,11 +166,34 @@ def _run_alembic_upgrade() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup
+    # ---------------------------------------------------------------------
+    # Lifespan startup diagnostics
+    #
+    # Production failures here cause uvicorn to exit with status 3 and no
+    # traceback in logs when alembic's exception is swallowed by SQLAlchemy's
+    # internal logging (uvicorn's error logger writes to stderr but Render's
+    # log capture can drop lines from non-default loggers). To make startup
+    # failures unambiguously visible we write a sentinel line to *stderr*
+    # before and after every step.
+    # ---------------------------------------------------------------------
+    print("[lifespan] startup begin", file=sys.stderr, flush=True)
+
     if not Settings().DEBUG:
-        # Run migrations before starting the app in production
-        _run_alembic_upgrade()
+        print("[lifespan] DEBUG=False -> running alembic upgrade head", file=sys.stderr, flush=True)
+        try:
+            _run_alembic_upgrade()
+            print("[lifespan] alembic upgrade head OK", file=sys.stderr, flush=True)
+        except BaseException as _exc:
+            import traceback as _tb
+            print("[lifespan] alembic upgrade head FAILED", file=sys.stderr, flush=True)
+            print(_tb.format_exc(), file=sys.stderr, flush=True)
+            raise
+    else:
+        print("[lifespan] DEBUG=True -> skipping alembic upgrade", file=sys.stderr, flush=True)
+
     await init_rate_limiter()
+    print("[lifespan] rate limiter initialized", file=sys.stderr, flush=True)
+
     # ---------------------------------------------------------------------
     # Diagnostics (non-secret only): log sanitized database target + version
     # so production deploys can be debugged without exposing credentials.
@@ -176,11 +209,26 @@ async def lifespan(app: FastAPI):
             _db.hostname, _db.port, _db.path.lstrip("/"), _db.username,
             _s.AI_PROVIDER, _s.AUTH_COOKIE_SECURE, _s.DEBUG,
         )
+        # Mirror to stderr so it appears in Render's log stream even when
+        # the logging handler is not yet configured.
+        print(
+            "[lifespan] STARTUP-DIAG db_host=%s db_port=%s db_name=%s db_user=%s "
+            "ai_provider=%s auth_cookie_secure=%s debug=%s" % (
+                _db.hostname, _db.port, _db.path.lstrip("/"), _db.username,
+                _s.AI_PROVIDER, _s.AUTH_COOKIE_SECURE, _s.DEBUG,
+            ),
+            file=sys.stderr, flush=True,
+        )
     except Exception as _exc:
         _diag_logger.warning("STARTUP-DIAG failed: %s", _exc)
+        print("[lifespan] STARTUP-DIAG failed: %s" % _exc, file=sys.stderr, flush=True)
+
+    print("[lifespan] startup complete; yielding", file=sys.stderr, flush=True)
     yield
+    print("[lifespan] shutdown begin", file=sys.stderr, flush=True)
     # Shutdown
     await shutdown_rate_limiter()
+    print("[lifespan] shutdown complete", file=sys.stderr, flush=True)
 
 
 app = FastAPI(lifespan=lifespan)
