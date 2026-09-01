@@ -29,7 +29,10 @@ import {
   RoadmapResponse,
   SignupRequest,
   TokenResponse,
+  UserAchievementResponse,
+  UserProgressResponse,
   UserResponse,
+  WeeklyReviewResponse,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -430,4 +433,18 @@ export async function getEvaluationByType(
   return request<EvaluationResponse>(
     `/api/v1/evaluations/attempts/${attemptId}/${evaluationType}`
   );
+}
+
+// -------------------- Progress --------------------
+
+export async function getUserProgress(): Promise<UserProgressResponse> {
+  return request<UserProgressResponse>("/api/v1/progress/");
+}
+
+export async function getUserAchievements(): Promise<UserAchievementResponse> {
+  return request<UserAchievementResponse>("/api/v1/progress/achievements");
+}
+
+export async function getWeeklyReviews(): Promise<WeeklyReviewResponse[]> {
+  return request<WeeklyReviewResponse[]>("/api/v1/progress/weekly_reviews");
 }

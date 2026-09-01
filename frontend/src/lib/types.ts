@@ -288,6 +288,37 @@ export interface HTTPValidationError {
   detail: ValidationError[] | string;
 }
 
+// -------------------- Progress --------------------
+
+export interface UserProgressResponse {
+  id: number | null;
+  growth_score: number;
+  xp: number;
+  level: number;
+  current_streak: number;
+  longest_streak: number;
+}
+
+export interface UserAchievementResponse {
+  id: number | null;
+  unlocked: Record<string, string>;
+  created_at: string | null;
+}
+
+export interface WeeklyReviewResponse {
+  id: number;
+  week_start_date: string;
+  completed_count: number;
+  attempt_count: number;
+  mean_reflection_score: number | null;
+  mean_attempt_score: number | null;
+  xp_gained: number;
+  streak_current: number;
+  streak_longest: number;
+  top_mission_type: string | null;
+  generated_at: string;
+}
+
 // -------------------- UI / App --------------------
 
 export type LoadingState = "idle" | "loading" | "success" | "error";
