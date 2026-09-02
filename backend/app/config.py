@@ -41,7 +41,17 @@ class Settings:
         self.AI_MODEL: str = os.getenv("AI_MODEL", "gpt-4o-mini")
         self.AI_TEMPERATURE: float = float(os.getenv("AI_TEMPERATURE", "0.7"))
         self.AI_MAX_TOKENS: int = int(os.getenv("AI_MAX_TOKENS", "1000"))
-        # Embedding dimension - separate from token count
+        # Embedding configuration. EMBEDDING_PROVIDER is INDEPENDENT from
+        # AI_PROVIDER (chat provider) because not every chat provider supports
+        # embeddings (e.g., Groq has chat but no embeddings endpoint). When
+        # EMBEDDING_PROVIDER is unset or its credentials are missing, the
+        # embedding layer falls back to a deterministic mock (SHA-256 based)
+        # so semantic search endpoints stay reachable instead of 500ing.
+        self.EMBEDDING_PROVIDER: str = os.getenv("EMBEDDING_PROVIDER", "mock").strip().lower()
+        self.EMBEDDING_MODEL: str = os.getenv("EMBEDDING_MODEL", "").strip() or "text-embedding-3-small"
+        # Embedding dimension - separate from token count. Must match the
+        # configured EMBEDDING_MODEL (1536 for text-embedding-3-small /
+        # text-embedding-ada-002; 3072 for text-embedding-3-large).
         self.EMBEDDING_DIMENSION: int = int(os.getenv("EMBEDDING_DIMENSION", "1536"))
         # Bounded timeout (seconds) for real provider calls. Prevents
         # the request from hanging indefinitely on a slow/unavailable
