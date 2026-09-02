@@ -366,15 +366,20 @@ def _parse_mission_reply(reply: str) -> List[Mission]:
     if not isinstance(reply, str) or reply == "":
         raise MissionValidationError("AI provider returned an empty reply.")
 
+    # First, try to find the last fenced JSON block.
     matches = list(_JSON_BLOCK_RE.finditer(reply))
-    if not matches:
-        raise MissionValidationError(
-            "AI reply did not contain a mission JSON block."
-        )
-    # Take the LAST match (reasoning models may produce multiple fenced blocks)
-    match = matches[-1]
+    if matches:
+        match = matches[-1]
+        raw_json = match.group(1)
+    else:
+        # Fallback: try to find the first '{' and last '}' and parse the substring.
+        first_brace = reply.find('{')
+        last_brace = reply.rfind('}')
+        if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
+            raw_json = reply[first_brace:last_brace+1]
+        else:
+            raise MissionValidationError("AI reply did not contain a mission JSON block.")
 
-    raw_json = match.group(1)
     try:
         data = json.loads(raw_json)
     except (ValueError, TypeError):
