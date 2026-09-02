@@ -42,5 +42,3 @@ api_router.include_router(memory_router, prefix="/memory")
 api_router.include_router(progress_router, prefix="/progress")
 # Introduction setup endpoint
 api_router.include_router(introduction_router, prefix="/introduction")
-# Introduction setup endpoint
-api_router.include_router(introduction_router, prefix="/introduction")

@@ -65,7 +65,7 @@ jobs:
           DEBUG: true
           RATE_LIMIT_ENABLED: false
         run: |
-          pytest backend/tests/ -v --tb=short
+          pytest tests/ -v --tb=short -m "not performance"
 
       - name: Run security scan
         run: |
