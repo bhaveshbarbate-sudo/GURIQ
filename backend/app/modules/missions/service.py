@@ -108,16 +108,12 @@ class MissionProviderError(MissionError):
 # Internal constants
 # ---------------------------------------------------------------------------
 
-# Matches a fenced JSON block at the end of the reply:
-#   ```json
-#   {...}
-#   ```
-# The block is matched non-greedily and case-insensitively on the
-# language tag. We anchor it to the END of the reply so we don't
-# accidentally strip a JSON-looking snippet that the user might see
-# in the middle of a normal reply.
+# Matches a fenced JSON block. For reasoning models (e.g., gpt-oss),
+# the JSON block may be preceded by reasoning content. We search for
+# the LAST fenced JSON block in the response (which should be the
+# intended mission output) rather than anchoring to the end.
 _JSON_BLOCK_RE = re.compile(
-    r"```(?:json|JSON)?\s*\n(\{.*?\})\s*```\s*\Z",
+    r"```(?:json|JSON)?\s*\n(\{.*?\})\s*```",
     re.DOTALL,
 )
 
@@ -354,7 +350,11 @@ def _build_missions_from_payload(payload: Dict[str, Any]) -> List[Mission]:
 
 def _parse_mission_reply(reply: str) -> List[Mission]:
     """
-    Parse a Nova reply for a trailing fenced JSON mission block.
+    Parse a Nova reply for a fenced JSON mission block.
+
+    For reasoning models (e.g., gpt-oss), the JSON block may appear
+    after reasoning content. We extract the LAST fenced JSON block,
+    which should be the intended mission output.
 
     Returns:
         A validated list of Missions.
@@ -366,11 +366,13 @@ def _parse_mission_reply(reply: str) -> List[Mission]:
     if not isinstance(reply, str) or reply == "":
         raise MissionValidationError("AI provider returned an empty reply.")
 
-    match = _JSON_BLOCK_RE.search(reply)
-    if match is None:
+    matches = list(_JSON_BLOCK_RE.finditer(reply))
+    if not matches:
         raise MissionValidationError(
             "AI reply did not contain a mission JSON block."
         )
+    # Take the LAST match (reasoning models may produce multiple fenced blocks)
+    match = matches[-1]
 
     raw_json = match.group(1)
     try:
