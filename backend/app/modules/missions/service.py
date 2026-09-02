@@ -372,11 +372,28 @@ def _parse_mission_reply(reply: str) -> List[Mission]:
         match = matches[-1]
         raw_json = match.group(1)
     else:
-        # Fallback: try to find the first '{' and last '}' and parse the substring.
-        first_brace = reply.find('{')
-        last_brace = reply.rfind('}')
-        if first_brace != -1 and last_brace != -1 and last_brace > first_brace:
-            raw_json = reply[first_brace:last_brace+1]
+        # Fallback: look for a plausible JSON object with "missions" key.
+        # Reasoning models may output reasoning + JSON without fences.
+        # We look for a JSON object containing a "missions" array.
+        import re as _re
+        candidate = None
+        # Look for { "missions": [...] } pattern
+        for match in _re.finditer(r'\{[^}]*"missions"\s*:\s*\[', reply):
+            start = match.start()
+            # Find the matching closing brace
+            brace_count = 0
+            for i in range(start, len(reply)):
+                if reply[i] == '{':
+                    brace_count += 1
+                elif reply[i] == '}':
+                    brace_count -= 1
+                    if brace_count == 0:
+                        candidate = reply[start:i+1]
+                        break
+            if candidate:
+                break
+        if candidate:
+            raw_json = candidate
         else:
             raise MissionValidationError("AI reply did not contain a mission JSON block.")
 
