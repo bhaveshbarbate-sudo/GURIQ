@@ -26,12 +26,14 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import (
+    Boolean,
     Column,
     DateTime,
     ForeignKey,
     Integer,
     String,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship
 
 from app.database.base import Base
@@ -132,6 +134,21 @@ class OnboardingState(Base):
         default=datetime.utcnow,
         onupdate=datetime.utcnow,
         nullable=False,
+    )
+
+    # Introduction setup fields (added by migration 9d8c7f1a2b3f).
+    # Persisted at the DB level; declared here so the introduction
+    # service can read/write these attributes without raising
+    # AttributeError / TypeError on construction.
+    intro_completed = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+        server_default="false",
+    )
+    intro_data = Column(
+        JSONB,
+        nullable=True,
     )
 
     user = relationship("User")
