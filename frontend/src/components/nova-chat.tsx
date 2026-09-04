@@ -99,9 +99,24 @@ export function NovaChat({
     await navigator.clipboard.writeText(content);
   };
 
-  const formatMessage = (content: string) => {
-    // Simple markdown-like formatting
+  /**
+   * Safely escape HTML special characters to prevent XSS.
+   * Must be called BEFORE any markdown processing.
+   */
+  const escapeHtml = (content: string) => {
     return content
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#039;")
+      .replace(/\//g, "&#x2F;");
+  };
+
+  const formatMessage = (content: string) => {
+    // First escape all HTML, then apply safe markdown-like formatting
+    const escaped = escapeHtml(content);
+    return escaped
       .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
       .replace(/\*(.*?)\*/g, "<em>$1</em>")
       .replace(/`(.*?)`/g, "<code>$1</code>")
@@ -160,9 +175,20 @@ export function NovaChat({
                       <Copy size={12} />
                     </button>
                     <button
+                      onClick={() => {
+                        // Regenerate is intentionally disabled until the
+                        // backend exposes a /ai/chat/:conversation_id/regenerate
+                        // endpoint. For now, copy the conversation id for
+                        // the user to inspect manually.
+                        if (typeof navigator !== "undefined" && navigator.clipboard) {
+                          navigator.clipboard.writeText(
+                            currentConversationId ?? "no-conversation"
+                          );
+                        }
+                      }}
                       className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
-                      aria-label="Regenerate response"
-                      title="Regenerate"
+                      aria-label="Regenerate response (copies conversation id)"
+                      title="Regenerate (coming soon — copies conversation id)"
                     >
                       <RotateCcw size={12} />
                     </button>

@@ -59,6 +59,12 @@ def set_dev_env(monkeypatch):
     monkeypatch.setenv("AUTH_COOKIE_SAMESITE", "lax")
     monkeypatch.setenv("AI_PROVIDER", "mock")
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
+    # Override backend/.env defaults (which have 1000/min) with test-friendly limits
+    monkeypatch.setenv("RATE_LIMIT_AI_PER_MINUTE", "10")
+    monkeypatch.setenv("RATE_LIMIT_AI_PER_HOUR", "30")
+    monkeypatch.setenv("RATE_LIMIT_AUTH_PER_MINUTE", "10")
+    monkeypatch.setenv("RATE_LIMIT_AUTH_PER_HOUR", "600")
+    monkeypatch.setenv("RATE_LIMIT_GENERAL_PER_MINUTE", "60")
     monkeypatch.setenv("DATABASE_URL", "sqlite:///./test_ratelimit_tmp.db")
     monkeypatch.setenv("SECRET_KEY", "test-secret-key-for-rate-limiting-tests")
 

@@ -137,9 +137,16 @@ class MissionLifecycleError(Exception):
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _get_session() -> Session:
-    """Return a new database session from the existing SessionLocal factory."""
-    return SessionLocal()
+def _get_session(user: Optional[User] = None) -> Session:
+    """Return a new database session from the existing SessionLocal factory.
+
+    If user is provided, sets RLS context for that user.
+    """
+    session = SessionLocal()
+    if user is not None:
+        from app.database.context import set_user_context
+        set_user_context(session, user.id)
+    return session
 
 
 def _normalize_mission_date(mission_date: Optional[date_cls]) -> date_cls:

@@ -89,7 +89,7 @@ export function NovaSidebar({
         ) : (
           <ul className="space-y-1" role="listbox">
             {conversations.map((conversation) => (
-              <li key={conversation.id} className="relative">
+              <li key={conversation.id} className="group relative">
                 <button
                   onClick={() => onSelectConversation(conversation.id)}
                   className={cn(
