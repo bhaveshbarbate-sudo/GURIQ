@@ -561,7 +561,11 @@ def generate_missions(
 
     # 3. Provider call.
     try:
-        result = provider_complete(messages)
+        result = provider_complete(
+            messages,
+            feature="mission_generation",
+            user_id=user.id,
+        )
     except ProviderError as exc:
         # Translate to a safe, client-facing error. The original
         # exception is chained for logs but never leaked in the

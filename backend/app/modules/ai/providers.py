@@ -15,12 +15,14 @@ Design:
 - All provider errors are caught and translated to ProviderError
   subclasses. The client-facing API never sees raw provider internals.
 - Real provider calls are bounded by AI_TIMEOUT_SECONDS (from Settings).
+- Token usage is tracked for all LLM requests.
 """
 
 from __future__ import annotations
 
 import logging
 import os
+import time
 from dataclasses import dataclass
 from typing import List, Optional
 
@@ -81,6 +83,7 @@ class ProviderResult:
     content: str
     provider: str
     model: str
+    _usage: Optional[dict] = None  # {"input_tokens": int, "output_tokens": int, "total_tokens": int}
 
 
 # ---------------------------------------------------------------------------
@@ -397,7 +400,115 @@ def _litellm_complete(
         content=content,
         provider=config.provider,
         model=config.model,
+        _usage=_extract_usage(response),
     )
+
+
+def _extract_usage(response) -> Optional[dict]:
+    """
+    Safely extract usage metadata from a LiteLLM response.
+
+    Returns:
+        Dict with input_tokens, output_tokens, total_tokens, or None if not available.
+    """
+    try:
+        usage = getattr(response, "usage", None) or (response.get("usage") if isinstance(response, dict) else None)
+        if not usage:
+            return None
+
+        def _safe_get(obj, key):
+            if isinstance(obj, dict):
+                return obj.get(key)
+            return getattr(obj, key, None)
+
+        input_tokens = _safe_get(usage, "prompt_tokens")
+        output_tokens = _safe_get(usage, "completion_tokens")
+        total_tokens = _safe_get(usage, "total_tokens")
+
+        # Coerce to int (LiteLLM may return None for any of these).
+        def _to_int(v):
+            if v is None:
+                return None
+            try:
+                return int(v)
+            except (TypeError, ValueError):
+                return None
+
+        return {
+            "input_tokens": _to_int(input_tokens),
+            "output_tokens": _to_int(output_tokens),
+            "total_tokens": _to_int(total_tokens),
+        }
+    except Exception:
+        # Defensive: never break the request because we couldn't parse usage.
+        logger.debug("Unable to extract usage metadata from provider response.")
+        return None
+
+
+def _track_token_usage(
+    *,
+    user_id: Optional[int],
+    feature: Optional[str],
+    provider: str,
+    model: str,
+    usage: Optional[dict],
+    duration_ms: int,
+    success: bool,
+) -> None:
+    """
+    Persist a token usage record. Never raises.
+
+    This is intentionally fire-and-forget: any DB error is caught and logged
+    so that token tracking never breaks the underlying LLM request.
+
+    If user_id is None (no authenticated context), the record is still
+    persisted with user_id=0 as a sentinel — we never want to silently lose
+    system-level calls (e.g., the AI provider connectivity probe).
+    """
+    try:
+        # Lazy imports to avoid circular dependencies at module load time.
+        from app.modules.ai.models import TokenUsage
+        from app.database.session import SessionLocal
+
+        input_tokens = None
+        output_tokens = None
+        total_tokens = None
+        if usage:
+            input_tokens = usage.get("input_tokens")
+            output_tokens = usage.get("output_tokens")
+            total_tokens = usage.get("total_tokens")
+
+        # user_id is required (FK constraint). Use 0 as a sentinel for
+        # unauthenticated/system calls so we still capture the data.
+        record_user_id = user_id if user_id is not None else 0
+
+        # feature is required (NOT NULL). Use "system" when not supplied.
+        record_feature = feature if feature else "system"
+
+        session = SessionLocal()
+        try:
+            row = TokenUsage(
+                user_id=record_user_id,
+                feature=record_feature,
+                provider=provider,
+                model=model,
+                input_tokens=input_tokens,
+                output_tokens=output_tokens,
+                total_tokens=total_tokens,
+                request_duration_ms=duration_ms,
+                success=1 if success else 0,
+            )
+            session.add(row)
+            session.commit()
+        except Exception as exc:
+            # DB write failure must NEVER break the LLM request.
+            session.rollback()
+            logger.warning("Failed to persist token usage record: %s", type(exc).__name__)
+        finally:
+            session.close()
+    except Exception as exc:
+        # Defensive: even if imports or session creation fail, swallow it.
+        logger.warning("Token tracking failed: %s", type(exc).__name__)
 
 
 # ---------------------------------------------------------------------------
@@ -407,6 +518,9 @@ def _litellm_complete(
 def complete(
     messages: List[dict],
     config: Optional[ProviderConfig] = None,
+    *,
+    feature: Optional[str] = None,
+    user_id: Optional[int] = None,
 ) -> ProviderResult:
     """
     Route a completion request to the configured provider.
@@ -420,6 +534,10 @@ def complete(
     Args:
         messages: The assembled message list (list of {"role", "content"}).
         config: Optional explicit config. If None, loads from env.
+        feature: Optional feature/task name for token usage tracking
+            (e.g., "nova_chat", "roadmap_generation").
+        user_id: Optional user ID for token usage tracking. If None,
+            no user context is recorded (provider/system calls).
 
     Returns:
         A ProviderResult.
@@ -432,24 +550,70 @@ def complete(
         raise ValueError("messages must be a non-empty list.")
 
     cfg = config or _load_config()
+    started = time.monotonic()
 
-    # Safe default: mock provider.
-    if cfg.provider == "mock":
-        return _mock_complete(messages, cfg)
+    try:
+        # Safe default: mock provider.
+        if cfg.provider == "mock":
+            result = _mock_complete(messages, cfg)
+            _track_token_usage(
+                user_id=user_id,
+                feature=feature,
+                provider=result.provider,
+                model=result.model,
+                usage=None,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                success=True,
+            )
+            return result
 
-    # If no API key is configured, fall back to mock rather than failing.
-    if not _has_provider_key(cfg.provider):
-        logger.info(
-            "No API key configured for provider '%s'; using mock provider.",
-            cfg.provider,
+        # If no API key is configured, fall back to mock rather than failing.
+        if not _has_provider_key(cfg.provider):
+            logger.info(
+                "No API key configured for provider '%s'; using mock provider.",
+                cfg.provider,
+            )
+            result = _mock_complete(messages, cfg)
+            _track_token_usage(
+                user_id=user_id,
+                feature=feature,
+                provider=result.provider,
+                model=result.model,
+                usage=None,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                success=True,
+            )
+            return result
+
+        result = _litellm_complete(messages, cfg)
+        _track_token_usage(
+            user_id=user_id,
+            feature=feature,
+            provider=result.provider,
+            model=result.model,
+            usage=getattr(result, "_usage", None),
+            duration_ms=int((time.monotonic() - started) * 1000),
+            success=True,
         )
-        return _mock_complete(messages, cfg)
-
-    return _litellm_complete(messages, cfg)
+        return result
+    except ProviderError:
+        # Record failed request (no usage data, success=False).
+        _track_token_usage(
+            user_id=user_id,
+            feature=feature,
+            provider=cfg.provider,
+            model=cfg.model,
+            usage=None,
+            duration_ms=int((time.monotonic() - started) * 1000),
+            success=False,
+        )
+        raise
 
 
 def verify_real_provider(
     config: Optional[ProviderConfig] = None,
+    *,
+    user_id: Optional[int] = None,
 ) -> ProviderResult:
     """
     Make a tiny test call to the real provider to verify connectivity.
@@ -465,6 +629,7 @@ def verify_real_provider(
 
     Args:
         config: Optional explicit config. If None, loads from env.
+        user_id: Optional user ID for token usage tracking.
 
     Returns:
         A ProviderResult from the real provider.
@@ -499,7 +664,30 @@ def verify_real_provider(
         timeout_seconds=cfg.timeout_seconds,
     )
 
-    return _litellm_complete(probe_messages, probe_config)
+    started = time.monotonic()
+    try:
+        result = _litellm_complete(probe_messages, probe_config)
+        _track_token_usage(
+            user_id=user_id,
+            feature="provider_verify",
+            provider=result.provider,
+            model=result.model,
+            usage=getattr(result, "_usage", None),
+            duration_ms=int((time.monotonic() - started) * 1000),
+            success=True,
+        )
+        return result
+    except ProviderError:
+        _track_token_usage(
+            user_id=user_id,
+            feature="provider_verify",
+            provider=cfg.provider,
+            model=cfg.model,
+            usage=None,
+            duration_ms=int((time.monotonic() - started) * 1000),
+            success=False,
+        )
+        raise
 
 
 def get_config() -> ProviderConfig:

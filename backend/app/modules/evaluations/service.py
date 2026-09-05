@@ -201,7 +201,7 @@ def _parse_ai_output(content: str) -> dict:
     raise EvaluationServiceError("AI output is not valid JSON.")
 
 
-def _call_provider(messages: list) -> ProviderResult:
+def _call_provider(messages: list, *, feature: str, user_id: Optional[int] = None) -> ProviderResult:
     """
     Call the AI provider with the given messages.
 
@@ -215,6 +215,9 @@ def _call_provider(messages: list) -> ProviderResult:
 
     Args:
         messages: The message list to send to the provider.
+        feature: Token tracking feature label (e.g.,
+            "mission_evaluation_attempt" or "mission_evaluation_reflection").
+        user_id: Optional user ID for token usage tracking.
 
     Returns:
         The ProviderResult from the provider.
@@ -223,7 +226,7 @@ def _call_provider(messages: list) -> ProviderResult:
         EvaluationServiceError: If the provider call fails.
     """
     try:
-        return ai_providers.complete(messages)
+        return ai_providers.complete(messages, feature=feature, user_id=user_id)
     except ProviderError as exc:
         logger.warning("AI provider error during evaluation.")
         raise EvaluationServiceError(
@@ -464,7 +467,7 @@ def evaluate_attempt_quality(
 
     # Step 4: Call the AI provider.
     try:
-        result = _call_provider(messages)
+        result = _call_provider(messages, feature="mission_evaluation_attempt", user_id=user.id)
     except EvaluationServiceError as exc:
         # Provider failure. Mark FAILED with the raw output as None
         # (we never got a response).
@@ -600,7 +603,7 @@ def evaluate_reflection_quality(
 
     # Step 4: Call the AI provider.
     try:
-        result = _call_provider(messages)
+        result = _call_provider(messages, feature="mission_evaluation_reflection", user_id=user.id)
     except EvaluationServiceError as exc:
         return _persist_failed(
             user=user,

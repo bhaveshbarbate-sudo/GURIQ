@@ -664,7 +664,11 @@ def generate_roadmap(user: User) -> RoadmapGenerationResult:
 
     # 3. Provider call.
     try:
-        result = provider_complete(messages)
+        result = provider_complete(
+            messages,
+            feature="roadmap_generation",
+            user_id=user.id,
+        )
     except ProviderError as exc:
         # Translate to a safe, client-facing error. The original
         # exception is chained for logs but never leaked in the
@@ -800,7 +804,11 @@ def modify_roadmap(
 
     # 4. Provider call.
     try:
-        result = provider_complete(messages)
+        result = provider_complete(
+            messages,
+            feature="roadmap_modification",
+            user_id=user.id,
+        )
     except ProviderError as exc:
         logger.warning("AI provider error during roadmap modification.")
         raise RoadmapProviderError(str(exc)) from exc

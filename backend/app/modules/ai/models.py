@@ -24,6 +24,44 @@ from sqlalchemy.orm import relationship
 from app.database.base import Base
 
 
+class TokenUsage(Base):
+    """
+    Token usage tracking for LLM requests.
+
+    Records actual token consumption returned by the provider (not estimated).
+    One row per LLM request. Does NOT store prompt contents or sensitive user messages.
+    """
+
+    __tablename__ = "token_usage"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    feature = Column(String(64), nullable=False, index=True)  # e.g., "nova_chat", "roadmap_generation"
+    provider = Column(String(32), nullable=False)  # e.g., "groq", "openai", "mock"
+    model = Column(String(128), nullable=False)  # e.g., "groq/llama-3.1-70b-versatile"
+    input_tokens = Column(Integer, nullable=True)  # prompt/input tokens
+    output_tokens = Column(Integer, nullable=True)  # completion/output tokens
+    total_tokens = Column(Integer, nullable=True)  # total tokens (input + output)
+    request_duration_ms = Column(Integer, nullable=True)  # request duration in milliseconds
+    success = Column(Integer, nullable=False, default=1)  # 1 = success, 0 = failure
+    created_at = Column(
+        DateTime,
+        default=datetime.utcnow,
+        nullable=False,
+    )
+
+    __table_args__ = (
+        Index("ix_token_usage_user_id_created_at", "user_id", "created_at"),
+        Index("ix_token_usage_feature_created_at", "feature", "created_at"),
+        Index("ix_token_usage_user_id_feature_created_at", "user_id", "feature", "created_at"),
+    )
+
+
 class Conversation(Base):
     """
     Persistent conversation between a user and Nova.

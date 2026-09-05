@@ -199,7 +199,15 @@ def chat(user: User, message: str, conversation_id: Optional[str] = None) -> Cha
 
         # 6. Provider call.
         try:
-            result = provider_complete(messages)
+            # Feature label for token usage tracking. Onboarding conversations
+            # use a distinct label so we can measure onboarding token cost
+            # separately from regular Nova chat.
+            feature = "nova_chat_onboarding" if (onboarding and onboarding.is_onboarding) else "nova_chat"
+            result = provider_complete(
+                messages,
+                feature=feature,
+                user_id=user.id,
+            )
         except ProviderError as exc:
             raise AIServiceError(str(exc)) from exc
         except ValueError as exc:
@@ -277,3 +285,154 @@ def is_nova_ready() -> bool:
         return True
     except Exception:
         return False
+
+
+def regenerate_last(user: User, conversation_id: int) -> ChatOutcome:
+    """
+    Regenerate the assistant's reply to the last user message in a conversation.
+
+    Steps:
+        1. Load conversation and verify ownership.
+        2. Retrieve messages (chronological).
+        3. Ensure the last message is from the assistant; if not, raise ValueError.
+        4. Identify the last user message (the message immediately preceding the
+           assistant message, or search backwards for a user message).
+        5. Build history from all messages before that last user message.
+        6. Load user context (profile-based personalization).
+        7. Resolve onboarding context (if the conversation is the user's own
+           onboarding conversation). We need this for signal extraction and
+           stage intelligence later.
+        8. Assemble messages for the provider: user context + history + user message.
+        9. Call the AI provider to get a new assistant reply.
+        10. Apply onboarding signal extraction and stage intelligence if the
+           conversation is an onboarding conversation.
+        11. Delete the last assistant message.
+        12. Persist the new assistant message with the regenerated reply.
+        13. Return the outcome (conversation ID, new reply, provider, model).
+
+    This function does NOT add a new user message; it replaces the existing
+    assistant message with a new generation based on the same conversation
+    history up to the last user input.
+
+    Args:
+        user: The authenticated User.
+        conversation_id: The conversation ID.
+
+    Returns:
+        A ChatOutcome with the regenerated reply and metadata.
+
+    Raises:
+        ValueError: If the conversation has no messages or the last message is
+                    not from the assistant.
+        AIServiceError: If the provider call fails.
+    """
+    # Get database session
+    db = next(get_db())
+
+    try:
+        # 1. Load conversation and verify ownership.
+        conversation = get_conversation(db, user, conversation_id)
+        if conversation is None:
+            raise ValueError("Conversation not found or access denied.")
+
+        # 2. Retrieve messages (chronological).
+        messages = get_conversation_messages(db, user, conversation.id)
+        if not messages:
+            raise ValueError("Conversation has no messages.")
+
+        # 3. Ensure the last message is from the assistant.
+        last_message = messages[-1]
+        if last_message.role != "assistant":
+            raise ValueError("Last message is not from the assistant; nothing to regenerate.")
+
+        # 4. Identify the last user message (search backwards from the end).
+        last_user_idx = None
+        for i in range(len(messages) - 2, -1, -1):  # start from second-last, go to 0
+            if messages[i].role == "user":
+                last_user_idx = i
+                break
+        if last_user_idx is None:
+            raise ValueError("No user message found in conversation.")
+
+        # The user message we will use as the latest input.
+        last_user_message = messages[last_user_idx]
+
+        # 5. Build history from all messages before that last user message.
+        history_before_user = messages[:last_user_idx]
+
+        # 6. Load user context (profile-based personalization).
+        user_context = load_user_context(user)
+
+        # 7. Resolve onboarding context (if the conversation is the user's own
+        #    onboarding conversation). We need this for signal extraction and
+        #    stage intelligence later.
+        onboarding = _resolve_onboarding_context(user, str(conversation.id))
+
+        # 8. Assemble messages for the provider: user context + history + user message.
+        messages_for_provider = assemble_messages(
+            user_context=user_context,
+            history=[{"role": m.role, "content": m.content} for m in history_before_user],
+            user_message=last_user_message.content,
+            onboarding=onboarding,
+        )
+
+        # 9. Provider call.
+        try:
+            # Feature label for token usage tracking.
+            feature = "nova_chat_onboarding" if (onboarding and onboarding.is_onboarding) else "nova_chat"
+            result = provider_complete(
+                messages_for_provider,
+                feature=feature,
+                user_id=user.id,
+            )
+        except ProviderError as exc:
+            raise AIServiceError(str(exc)) from exc
+        except ValueError as exc:
+            raise AIServiceError(str(exc)) from exc
+
+        reply_text = result.content
+
+        # 10. Onboarding signal extraction (Phase 2.2).
+        if onboarding and onboarding.is_onboarding:
+            try:
+                _signals, reply_text = extraction.extract_and_apply(
+                    user=user,
+                    reply=reply_text,
+                )
+            except Exception:
+                logger.warning("Unexpected error during onboarding signal extraction.")
+                reply_text = result.content
+
+            # 11. Onboarding stage intelligence (Phase 2.3).
+            try:
+                intelligence.evaluate_and_advance(user)
+            except Exception:
+                logger.warning("Unexpected error during onboarding intelligence.")
+
+        # 12. Delete the last assistant message.
+        # We need to delete the message object we identified earlier.
+        db.delete(last_message)
+        db.commit()
+
+        # 13. Persist the new assistant message.
+        new_assistant_msg = append_message(
+            db,
+            user,
+            conversation.id,
+            "assistant",
+            reply_text,
+        )
+        if new_assistant_msg is None:
+            # This should not happen because we just verified ownership and
+            # the conversation still exists.
+            raise AIServiceError("Failed to persist regenerated assistant message.")
+
+        # 14. Return outcome.
+        return ChatOutcome(
+            conversation_id=str(conversation.id),
+            reply=new_assistant_msg.content,
+            provider=result.provider,
+            model=result.model,
+        )
+    finally:
+        db.close()

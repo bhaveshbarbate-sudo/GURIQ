@@ -11,9 +11,14 @@ This module provides:
 - Reasoning layer for prompt assembly.
 - Service-layer orchestration.
 - API endpoints under /api/v1/ai/.
+- Token usage tracking for LLM requests.
 
 This phase establishes the architecture. It does NOT make live calls
 to external AI providers by default — the mock provider is used unless
 explicitly configured otherwise.
 """
+
+from .models import TokenUsage
+
+__all__ = ["TokenUsage"]
 

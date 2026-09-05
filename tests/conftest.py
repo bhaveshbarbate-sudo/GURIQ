@@ -95,6 +95,7 @@ def _patch_sessionlocal_into_all_modules() -> None:
         "app.modules.roadmap.persistence",
         "app.modules.roadmap.service",
         "app.modules.ai.persistence",
+        "app.modules.ai.providers",
         "app.modules.ai.service",
         "app.modules.memory.service",
         "app.modules.users.service",

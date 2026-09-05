@@ -54,6 +54,7 @@ from app.modules.ai.service import (
     AIServiceError,
     chat as chat_service,
     is_nova_ready,
+    regenerate_last,
 )
 from app.modules.users.models import User
 
@@ -131,6 +132,55 @@ def ai_chat(
     except AIServiceError as exc:
         # Provider / service errors -> 503.
         logger.warning("AI service error: %s", type(exc).__name__)
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="AI service is temporarily unavailable.",
+        )
+
+    return ChatResponse(
+        conversation_id=outcome.conversation_id,
+        reply=outcome.reply,
+        provider=outcome.provider,
+        model=outcome.model,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Regenerate (auth required)
+# ---------------------------------------------------------------------------
+
+@router.post(
+    "/chat/{conversation_id}/regenerate",
+    response_model=ChatResponse,
+    summary="Regenerate the assistant's last reply",
+    dependencies=[Depends(rate_limit_ai)],
+)
+def ai_regenerate(
+    conversation_id: int,
+    current_user: User = Depends(get_current_user),
+) -> ChatResponse:
+    """
+    Regenerate the assistant's reply to the last user message in a conversation.
+
+    Requires authentication. The user identity is derived from the JWT.
+    The conversation must belong to the authenticated user.
+    The conversation's last message must be from the assistant.
+    The new reply replaces the previous assistant message.
+    """
+    try:
+        outcome = regenerate_last(
+            user=current_user,
+            conversation_id=conversation_id,
+        )
+    except ValueError as exc:
+        # Validation errors -> 400.
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        )
+    except AIServiceError as exc:
+        # Provider / service errors -> 503.
+        logger.warning("AI regenerate service error: %s", type(exc).__name__)
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI service is temporarily unavailable.",
@@ -317,7 +367,7 @@ def ai_verify(
         )
 
     try:
-        result = verify_real_provider(config)
+        result = verify_real_provider(config, user_id=current_user.id)
     except ProviderConfigError as exc:
         return AIVerifyResponse(
             status="error",
