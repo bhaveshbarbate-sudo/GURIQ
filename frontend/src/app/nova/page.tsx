@@ -5,7 +5,7 @@ import { NovaSidebar } from "@/components/nova-sidebar";
 import { ProtectedRoute } from "@/components/protected-route";
 import { getAIHealth, getConversations, getConversation, deleteConversation, updateConversationTitle } from "@/lib/api";
 import { AIHealthResponse, Conversation, ConversationDetail, Message } from "@/lib/types";
-import { Bot, RefreshCw, Menu, X, ChevronLeft } from "lucide-react";
+import { Bot, RefreshCw, Menu } from "lucide-react";
 import { useEffect, useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 
@@ -131,7 +131,7 @@ function Nova() {
   }, [activeConversation?.messages]);
 
   return (
-    <div className="flex h-full min-h-[calc(100vh-4rem)]">
+    <div className="flex h-full min-h-[calc(100vh-4rem)] -mx-4 sm:-mx-6 lg:-mx-8 -my-6 sm:-my-6 lg:-my-8">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
@@ -210,38 +210,13 @@ function Nova() {
         </header>
 
         {/* Chat area */}
-        <div className="flex-1 flex flex-col overflow-hidden p-4 lg:p-6">
-          {activeConversationId === null && activeConversation === null ? (
-            <>
-              {/* Welcome state - no conversation selected */}
-              <div className="flex-1 flex flex-col items-center justify-center text-center px-4">
-                <div className="mb-6 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-sm">
-                  <Bot size={32} />
-                </div>
-                <h2 className="text-2xl font-bold text-slate-900 mb-2">Welcome to Nova</h2>
-                <p className="text-slate-600 max-w-md mb-8">
-                  Your wise, disciplined, and supportive AI mentor. Start a new conversation or select one from the sidebar.
-                </p>
-                <button
-                  onClick={handleNewConversation}
-                  className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-3 text-white font-medium hover:bg-emerald-700 transition-colors"
-                >
-                  <Bot size={18} />
-                  Start New Chat
-                </button>
-              </div>
-            </>
-          ) : (
-            <>
-              {/* Active conversation */}
-              <NovaChat
-                conversationId={activeConversationId}
-                initialMessages={activeConversation?.messages || []}
-                onConversationCreated={handleConversationCreated}
-                className="flex-1"
-              />
-            </>
-          )}
+        <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+          <NovaChat
+            conversationId={activeConversationId}
+            initialMessages={activeConversation?.messages || []}
+            onConversationCreated={handleConversationCreated}
+            className="flex-1 min-h-0"
+          />
         </div>
       </main>
     </div>
