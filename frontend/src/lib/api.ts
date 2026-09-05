@@ -247,6 +247,12 @@ export async function chatWithNova(body: ChatRequest): Promise<ChatResponse> {
   });
 }
 
+export async function regenerateNova(body: { conversation_id: number }): Promise<ChatResponse> {
+  return request<ChatResponse>(`/api/v1/ai/chat/${body.conversation_id}/regenerate`, {
+    method: "POST",
+  });
+}
+
 export async function verifyAI(): Promise<AIVerifyResponse> {
   return request<AIVerifyResponse>("/api/v1/ai/verify", {
     method: "POST",

@@ -1,7 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { chatWithNova } from "@/lib/api";
+import { chatWithNova, regenerateNova } from "@/lib/api";
 import { ChatResponse, Message as MessageType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Send, Sparkles, Copy, Check, RotateCcw, X } from "lucide-react";
@@ -25,6 +25,7 @@ export function NovaChat({
   const [messages, setMessages] = useState<MessageType[]>(initialMessages);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [isRegenerating, setIsRegenerating] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [currentConversationId, setCurrentConversationId] = useState<string | null>(
     conversationId ? String(conversationId) : null
@@ -175,20 +176,40 @@ export function NovaChat({
                       <Copy size={12} />
                     </button>
                     <button
-                      onClick={() => {
-                        // Regenerate is intentionally disabled until the
-                        // backend exposes a /ai/chat/:conversation_id/regenerate
-                        // endpoint. For now, copy the conversation id for
-                        // the user to inspect manually.
-                        if (typeof navigator !== "undefined" && navigator.clipboard) {
-                          navigator.clipboard.writeText(
-                            currentConversationId ?? "no-conversation"
-                          );
+                      onClick={async () => {
+                        if (!currentConversationId || isLoading || isRegenerating) return;
+                        setIsRegenerating(true);
+                        try {
+                          const response = await regenerateNova({
+                            conversation_id: parseInt(currentConversationId, 10),
+                          });
+                          // Replace the last assistant message with the regenerated one
+                          setMessages(prev => {
+                            const newMessages = [...prev];
+                            // Find the last assistant message index
+                            for (let i = newMessages.length - 1; i >= 0; i--) {
+                              if (newMessages[i].role === "assistant") {
+                                newMessages[i] = {
+                                  ...newMessages[i],
+                                  content: response.reply,
+                                };
+                                break;
+                              }
+                            }
+                            return newMessages;
+                          });
+                          if (response.conversation_id) {
+                            setCurrentConversationId(String(response.conversation_id));
+                          }
+                        } catch (err) {
+                          setError(err instanceof Error ? err.message : "Failed to regenerate.");
+                        } finally {
+                          setIsRegenerating(false);
                         }
                       }}
                       className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
-                      aria-label="Regenerate response (copies conversation id)"
-                      title="Regenerate (coming soon — copies conversation id)"
+                      aria-label="Regenerate response"
+                      title="Regenerate Nova's last response"
                     >
                       <RotateCcw size={12} />
                     </button>
