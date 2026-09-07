@@ -28,6 +28,9 @@ from typing import List, Optional
 
 logger = logging.getLogger(__name__)
 
+# Import routing for model resolution
+from app.modules.ai.routing import get_model_for_task
+
 
 # ---------------------------------------------------------------------------
 # Error types
@@ -145,6 +148,7 @@ def _has_provider_key(provider: str) -> bool:
         "mistral": "MISTRAL_API_KEY",
         "groq": "GROQ_API_KEY",
         "azure": "AZURE_API_KEY",
+        "freellmapi": "FREELLM_API_KEY",
     }
     env_var = key_map.get(provider.lower())
     if not env_var:
@@ -343,8 +347,9 @@ def _normalize_model_for_provider(provider: str, model: str) -> str:
             return f"groq/{model_stripped}"
         return model_stripped
 
-    # For other providers, preserve existing behavior (model as-is).
-    return model_stripped
+    # For FreeLLMAPI, do NOT prefix the model name.
+    if provider_lower == "freellmapi":
+        return model_stripped
 
 
 def _litellm_complete(
@@ -357,6 +362,10 @@ def _litellm_complete(
     LiteLLM is imported lazily so the module is optional. If LiteLLM
     is not installed, this function raises ProviderConfigError.
 
+    For FreeLLMAPI, we bypass LiteLLM entirely and make a direct HTTP call
+    since LiteLLM cannot properly route to custom endpoints without
+    explicit provider specification.
+
     Args:
         messages: The assembled message list.
         config: The provider configuration.
@@ -367,6 +376,10 @@ def _litellm_complete(
     Raises:
         ProviderError subclass: If the call fails for any reason.
     """
+    # Special handling for FreeLLMAPI - bypass LiteLLM and use direct HTTP
+    if config.provider == "freellmapi":
+        return _freellmapi_direct_complete(messages, config)
+
     try:
         import litellm  # type: ignore
     except ImportError:
@@ -377,14 +390,22 @@ def _litellm_complete(
     # Normalize the model identifier for the provider (e.g., add "groq/" prefix for Groq).
     litellm_model = _normalize_model_for_provider(config.provider, config.model)
 
+    # Prepare kwargs for litellm.completion
+    completion_kwargs = {
+        "model": litellm_model,
+        "messages": messages,
+        "temperature": config.temperature,
+        "max_tokens": config.max_tokens,
+        "timeout": config.timeout_seconds,
+    }
+    # For FreeLLMAPI, support custom base URL via environment variable
+    if config.provider == "freellmapi":
+        api_base = os.getenv("FREELLM_API_BASE")
+        if api_base:
+            completion_kwargs["api_base"] = api_base
+
     try:
-        response = litellm.completion(
-            model=litellm_model,
-            messages=messages,
-            temperature=config.temperature,
-            max_tokens=config.max_tokens,
-            timeout=config.timeout_seconds,
-        )
+        response = litellm.completion(**completion_kwargs)
     except Exception as exc:
         raise _classify_litellm_error(exc) from exc
 
@@ -443,6 +464,125 @@ def _extract_usage(response) -> Optional[dict]:
         # Defensive: never break the request because we couldn't parse usage.
         logger.debug("Unable to extract usage metadata from provider response.")
         return None
+
+
+def _freellmapi_direct_complete(
+    messages: List[dict],
+    config: ProviderConfig,
+) -> ProviderResult:
+    """
+    Call FreeLLMAPI directly via HTTP since LiteLLM cannot properly
+    route to custom endpoints without explicit provider specification.
+
+    Args:
+        messages: The assembled message list.
+        config: The provider configuration.
+
+    Returns:
+        A ProviderResult from FreeLLMAPI.
+
+    Raises:
+        ProviderError subclass: If the call fails for any reason.
+    """
+    import json
+    import urllib.error
+    import urllib.request
+
+    api_key = os.getenv("FREELLM_API_KEY")
+    if not api_key:
+        raise ProviderConfigError("FREELLM_API_KEY is not configured")
+
+    api_base = os.getenv("FREELLM_API_BASE", "http://localhost:3001/v1")
+    # Remove trailing slash if present
+    api_base = api_base.rstrip("/")
+
+    url = f"{api_base}/chat/completions"
+
+    # Prepare request data
+    data = {
+        "model": config.model,
+        "messages": messages,
+        "temperature": config.temperature,
+        "max_tokens": config.max_tokens,
+        "stream": False,
+    }
+
+    # Prepare headers
+    headers = {
+        "Content-Type": "application/json",
+        "Authorization": f"Bearer {api_key}",
+    }
+
+    # Prepare request
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(data).encode("utf-8"),
+        headers=headers,
+        method="POST",
+    )
+
+    try:
+        # Make the request with timeout
+        with urllib.request.urlopen(req, timeout=config.timeout_seconds) as response:
+            response_data = json.loads(response.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        # Handle HTTP errors (4xx, 5xx)
+        error_body = e.read().decode("utf-8") if e.fp else ""
+        logger.warning("FreeLLMAPI HTTP error: %s %s", e.code, error_body[:200])
+        if e.code == 429:
+            raise ProviderRateLimitError("FreeLLMAPI rate limit reached.")
+        elif 500 <= e.code < 600:
+            raise ProviderUnavailableError("FreeLLMAPI is temporarily unavailable.")
+        else:
+            raise ProviderResponseError(f"FreeLLMAPI returned HTTP {e.code}")
+    except urllib.error.URLError as e:
+        # Handle connection errors
+        logger.warning("FreeLLMAPI connection error: %s", str(e))
+        raise ProviderUnavailableError("FreeLLMAPI is temporarily unavailable.")
+    except Exception as e:
+        # Handle other errors (JSON decode, etc.)
+        logger.warning("FreeLLMAPI request failed: %s", type(e).__name__)
+        raise ProviderError("FreeLLMAPI call failed.")
+
+    # Extract content from OpenAI-compatible response
+    try:
+        content = response_data["choices"][0]["message"]["content"]
+    except (KeyError, IndexError, TypeError):
+        raise ProviderResponseError("FreeLLMAPI returned an unexpected response.")
+
+    if not isinstance(content, str):
+        content = str(content)
+
+    # Extract usage information
+    usage = None
+    if "usage" in response_data and isinstance(response_data["usage"], dict):
+        usage_info = response_data["usage"]
+        usage = {
+            "input_tokens": usage_info.get("prompt_tokens"),
+            "output_tokens": usage_info.get("completion_tokens"),
+            "total_tokens": usage_info.get("total_tokens"),
+        }
+        # Convert None values to ints where possible, otherwise leave as None
+        def _to_int(v):
+            if v is None:
+                return None
+            try:
+                return int(v)
+            except (TypeError, ValueError):
+                return None
+        if usage:
+            usage = {
+                "input_tokens": _to_int(usage.get("input_tokens")),
+                "output_tokens": _to_int(usage.get("output_tokens")),
+                "total_tokens": _to_int(usage.get("total_tokens")),
+            }
+
+    return ProviderResult(
+        content=content,
+        provider=config.provider,
+        model=config.model,
+        _usage=usage,
+    )
 
 
 def _track_token_usage(
@@ -520,22 +660,36 @@ def complete(
     config: Optional[ProviderConfig] = None,
     *,
     feature: Optional[str] = None,
+    task_type: Optional[str] = None,
     user_id: Optional[int] = None,
 ) -> ProviderResult:
     """
-    Route a completion request to the configured provider.
+    Route a completion request to the configured provider, with optional fallback.
 
-    Routing logic:
-    1. If config.provider == "mock", use the mock provider.
-    2. If no API key is configured for the requested provider, fall
-       back to the mock provider (safe default).
-    3. Otherwise, attempt a real LiteLLM call.
+    Routing / fallback logic:
+    1. Resolve the provider configuration (provider, model, etc.).
+    2. If a task_type is supplied, resolve the model for that task via
+       ``routing.get_model_for_task`` (primary model).
+    3. Attempt the primary provider call.
+    4. If the call raises a *retryable* ProviderError (timeout, rate‑limit,
+       unavailable 5xx), automatically attempt a single fallback using the
+       ``AI_MODEL_FALLBACK`` configuration (same provider, fallback model).
+    5. Record a single ``TokenUsage`` row representing the *final* outcome –
+       i.e. the model that actually produced a response (or the failing
+       provider if both attempts failed).
+    6. Do NOT retry or fallback for programming / authentication errors –
+       those are surfaced directly to the caller.
 
     Args:
         messages: The assembled message list (list of {"role", "content"}).
         config: Optional explicit config. If None, loads from env.
         feature: Optional feature/task name for token usage tracking
             (e.g., "nova_chat", "roadmap_generation").
+        task_type: Optional task type for model routing. If provided,
+            the model will be selected based on task type rather than
+            the config model. Supported types: nova_conversation,
+            roadmap_generation, mission_generation, reflection,
+            structured_output, safety, reasoning.
         user_id: Optional user ID for token usage tracking. If None,
             no user context is recorded (provider/system calls).
 
@@ -543,14 +697,144 @@ def complete(
         A ProviderResult.
 
     Raises:
-        ProviderError subclass: If the real provider call fails.
-        ValueError: If messages is malformed.
+        ProviderError subclass: If both primary and fallback provider calls fail.
+        ValueError: If ``messages`` is malformed.
     """
     if not isinstance(messages, list) or not messages:
         raise ValueError("messages must be a non-empty list.")
 
     cfg = config or _load_config()
     started = time.monotonic()
+
+    # Resolve model for task_type if provided
+    if task_type and cfg.provider != "mock":
+        try:
+            routed_model, _ = get_model_for_task(task_type)
+            # Override config model only if different
+            if routed_model != cfg.model:
+                logger.info(
+                    "Routing to model %s for task_type %s (was %s)",
+                    routed_model,
+                    task_type,
+                    cfg.model,
+                )
+                cfg = ProviderConfig(
+                    provider=cfg.provider,
+                    model=routed_model,
+                    temperature=cfg.temperature,
+                    max_tokens=cfg.max_tokens,
+                    timeout_seconds=cfg.timeout_seconds,
+                )
+        except ValueError as e:
+            logger.warning("Invalid task_type %s: %s", task_type, e)
+            # Proceed with original config if task_type unknown
+            pass
+
+    def _attempt_call(conf: ProviderConfig) -> ProviderResult:
+        """Execute a single provider call with the given config."""
+        if conf.provider == "mock":
+            return _mock_complete(messages, conf)
+        if not _has_provider_key(conf.provider):
+            logger.info(
+                "No API key for provider %s; using mock.", conf.provider
+            )
+            return _mock_complete(messages, conf)
+        return _litellm_complete(messages, conf)
+
+    # Primary attempt
+    try:
+        primary_result = _attempt_call(cfg)
+        final_result = primary_result
+        success = True
+        used_fallback = False
+    except ProviderError as primary_err:
+        # Determine if we should fallback (retryable errors)
+        retryable = isinstance(
+            primary_err,
+            (
+                ProviderTimeoutError,
+                ProviderRateLimitError,
+                ProviderUnavailableError,
+            ),
+        )
+        if not retryable:
+            # Non‑retryable – record failure and re‑raise
+            _track_token_usage(
+                user_id=user_id,
+                feature=feature,
+                provider=cfg.provider,
+                model=cfg.model,
+                usage=None,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                success=False,
+            )
+            raise
+        # Fallback attempt – use fallback model from settings (same provider)
+        fallback_model = os.getenv("AI_MODEL_FALLBACK", "gpt-oss-20b")
+        fallback_cfg = ProviderConfig(
+            provider=cfg.provider,
+            model=fallback_model,
+            temperature=cfg.temperature,
+            max_tokens=cfg.max_tokens,
+            timeout_seconds=cfg.timeout_seconds,
+        )
+        try:
+            fallback_result = _attempt_call(fallback_cfg)
+            final_result = fallback_result
+            used_fallback = True
+            success = True
+        except ProviderError as fallback_err:
+            # Both primary and fallback failed – record failure for primary config
+            _track_token_usage(
+                user_id=user_id,
+                feature=feature,
+                provider=cfg.provider,
+                model=cfg.model,
+                usage=None,
+                duration_ms=int((time.monotonic() - started) * 1000),
+                success=False,
+            )
+            # Re‑raise the original primary error for caller insight
+            raise primary_err
+
+    # Record token usage for the *final* successful result (or the primary failure if no fallback)
+    _track_token_usage(
+        user_id=user_id,
+        feature=feature,
+        provider=final_result.provider,
+        model=final_result.model,
+        usage=getattr(final_result, "_usage", None),
+        duration_ms=int((time.monotonic() - started) * 1000),
+        success=1 if success else 0,
+    )
+    return final_result
+    if not isinstance(messages, list) or not messages:
+        raise ValueError("messages must be a non-empty list.")
+
+    cfg = config or _load_config()
+    started = time.monotonic()
+
+    # If task_type is provided, resolve the appropriate model
+    if task_type and cfg.provider != "mock":
+        try:
+            routed_model, _ = get_model_for_task(task_type)
+            # Override the model in config if different from default
+            if routed_model != cfg.model:
+                logger.info(
+                    "Routing to %s for task type '%s' (was: %s)",
+                    routed_model,
+                    task_type,
+                    cfg.model,
+                )
+                cfg = ProviderConfig(
+                    provider=cfg.provider,
+                    model=routed_model,
+                    temperature=cfg.temperature,
+                    max_tokens=cfg.max_tokens,
+                    timeout_seconds=cfg.timeout_seconds,
+                )
+        except ValueError as e:
+            logger.warning("Invalid task type '%s': %s. Using default model.", task_type, e)
 
     try:
         # Safe default: mock provider.

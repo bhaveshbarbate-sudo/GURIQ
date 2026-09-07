@@ -35,10 +35,12 @@ class TokenUsage(Base):
     __tablename__ = "token_usage"
 
     id = Column(Integer, primary_key=True, index=True)
+    # user_id may be NULL for system‑level or internal AI calls where no authenticated user exists.
+    # This avoids foreign‑key violations for provider‑verification or fallback probes.
     user_id = Column(
         Integer,
         ForeignKey("users.id", ondelete="CASCADE"),
-        nullable=False,
+        nullable=True,
         index=True,
     )
     feature = Column(String(64), nullable=False, index=True)  # e.g., "nova_chat", "roadmap_generation"
