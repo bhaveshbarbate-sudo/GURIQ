@@ -41,6 +41,17 @@ class Settings:
         self.AI_MODEL: str = os.getenv("AI_MODEL", "gpt-4o-mini")
         self.AI_TEMPERATURE: float = float(os.getenv("AI_TEMPERATURE", "0.7"))
         self.AI_MAX_TOKENS: int = int(os.getenv("AI_MAX_TOKENS", "1000"))
+
+        # Multi-model routing configuration (benchmark-derived defaults).
+        # Each task type resolves to a configured model via get_model_for_task().
+        # Falls back to AI_MODEL if no specific override is set.
+        self.AI_MODEL_NOVA_CONVERSATION: str = os.getenv("AI_MODEL_NOVA_CONVERSATION", "command-a-reasoning-08-2025")
+        self.AI_MODEL_ROADMAP: str = os.getenv("AI_MODEL_ROADMAP", "agnes-2.5-flash")
+        self.AI_MODEL_MISSION: str = os.getenv("AI_MODEL_MISSION", "command-a-reasoning-08-2025")
+        self.AI_MODEL_REFLECTION: str = os.getenv("AI_MODEL_REFLECTION", "gpt-oss:20b")
+        self.AI_MODEL_STRUCTURED_OUTPUT: str = os.getenv("AI_MODEL_STRUCTURED_OUTPUT", "agnes-2.5-flash")
+        self.AI_MODEL_SAFETY: str = os.getenv("AI_MODEL_SAFETY", "gpt-oss:20b")
+        self.AI_MODEL_FALLBACK: str = os.getenv("AI_MODEL_FALLBACK", "gpt-oss:20b")
         # Embedding configuration. EMBEDDING_PROVIDER is INDEPENDENT from
         # AI_PROVIDER (chat provider) because not every chat provider supports
         # embeddings (e.g., Groq has chat but no embeddings endpoint). When

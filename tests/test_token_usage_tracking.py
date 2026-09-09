@@ -23,9 +23,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 # Set test environment BEFORE imports
-os.environ["DEBUG"] = "true"
-os.environ["AI_PROVIDER"] = "mock"
-os.environ["RATE_LIMIT_ENABLED"] = "false"
+os.environ["DEBUG"] = os.environ.get("DEBUG", "true")
+if "AI_PROVIDER" not in os.environ:
+    os.environ["AI_PROVIDER"] = "mock"
+os.environ["RATE_LIMIT_ENABLED"] = os.environ.get("RATE_LIMIT_ENABLED", "false")
 
 backend_path = str(Path(__file__).parent.parent / "backend")
 if backend_path not in sys.path:
