@@ -14,15 +14,31 @@ Refresh tokens are NEVER returned in JSON — they are delivered
 exclusively via HttpOnly cookies.
 """
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
+import re
 
 
 class SignupRequest(BaseModel):
     """Request payload for user signup."""
 
     email: EmailStr = Field(..., description="User's email address.")
-    password: str = Field(..., min_length=8, description="User's plaintext password (never stored or returned).")
+    password: str = Field(..., min_length=12, max_length=128, description="User's plaintext password (never stored or returned).")
     full_name: str | None = Field(default=None, max_length=100, description="User's full name.")
+
+    @field_validator('password')
+    @classmethod
+    def validate_password_strength(cls, v: str) -> str:
+        if len(v) < 12:
+            raise ValueError('Password must be at least 12 characters')
+        if not re.search(r'[A-Z]', v):
+            raise ValueError('Password must contain at least one uppercase letter')
+        if not re.search(r'[a-z]', v):
+            raise ValueError('Password must contain at least one lowercase letter')
+        if not re.search(r'\d', v):
+            raise ValueError('Password must contain at least one digit')
+        if not re.search(r'[!@#$%^&*(),.?":{}|<>]', v):
+            raise ValueError('Password must contain at least one special character')
+        return v
 
 
 class LoginRequest(BaseModel):

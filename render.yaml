@@ -13,14 +13,16 @@ services:
         sync: false
       - key: SECRET_KEY
         sync: false
-      - key: GROQ_API_KEY
+      - key: FREELLM_API_KEY
         sync: false
+      - key: FREELLM_API_BASE
+        value: https://freellmapi-c1i8.onrender.com/v1
       - key: AUTH_COOKIE_SECURE
         value: "true"
       - key: AI_PROVIDER
-        value: groq
+        value: freellmapi
       - key: CORS_ORIGINS
-        value: https://guriq-frontend-guriq.vercel.app,https://guriq-frontend.vercel.app,*.guriq-frontend.vercel.app
+        value: https://guriq-frontend-j47jrgi8h-guriq.vercel.app,https://guriq-frontend-guriq.vercel.app,https://guriq-frontend.vercel.app,*.guriq-frontend.vercel.app,https://guriq-frontend-git-master-guriq.vercel.app,*.guriq-frontend-git-master-guriq.vercel.app
       - key: DEBUG
         value: "false"
   - type: web
@@ -37,13 +39,15 @@ services:
         sync: false
       - key: SECRET_KEY
         sync: false
-      - key: GROQ_API_KEY
+      - key: FREELLM_API_KEY
         sync: false
+      - key: FREELLM_API_BASE
+        value: https://freellmapi-c1i8.onrender.com/v1
       - key: AUTH_COOKIE_SECURE
         value: "true"
       - key: AI_PROVIDER
-        value: groq
+        value: freellmapi
       - key: CORS_ORIGINS
-        value: https://guriq-frontend-guriq.vercel.app,https://guriq-frontend.vercel.app,*.guriq-frontend.vercel.app
+        value: https://guriq-frontend-j47jrgi8h-guriq.vercel.app,https://guriq-frontend-guriq.vercel.app,https://guriq-frontend.vercel.app,*.guriq-frontend.vercel.app,https://guriq-frontend-git-master-guriq.vercel.app,*.guriq-frontend-git-master-guriq.vercel.app
       - key: DEBUG
         value: "false"

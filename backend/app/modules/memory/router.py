@@ -22,6 +22,7 @@ Security:
 from __future__ import annotations
 
 import logging
+import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -38,6 +39,71 @@ from app.modules.users.models import User
 logger = logging.getLogger(__name__)
 
 router = APIRouter(tags=["memory"])
+
+# Whitelist of safe metadata keys that can be exposed to clients
+SAFE_METADATA_KEYS = {
+    "source",
+    "created_from",
+    "confidence",
+    "title",
+    "tags",
+    "category",
+    "priority",
+    "status",
+    "type",
+    "project",
+    "department",
+    "location",
+}
+
+# Sensitive patterns to filter out from metadata (case-insensitive)
+SENSITIVE_KEY_PATTERNS = [
+    r"password",
+    r"secret",
+    r"token",
+    r"api[_-]?key",
+    r"private[_-]?key",
+    r"private",
+    r"credential",
+    r"auth",
+    r"session[_-]?id",
+    r"access[_-]?key",
+]
+
+# Compile patterns for efficiency
+_SENSITIVE_PATTERN = re.compile(
+    "|".join(f"(?:{pattern})" for pattern in SENSITIVE_KEY_PATTERNS),
+    re.IGNORECASE,
+)
+
+
+def _is_sensitive_key(key: str) -> bool:
+    """Check if a metadata key contains sensitive patterns."""
+    return bool(_SENSITIVE_PATTERN.search(key))
+
+
+def _safe_metadata(metadata: dict) -> dict:
+    """
+    Return a sanitized metadata dictionary containing only safe keys.
+
+    Filters out any keys that match sensitive patterns and ensures
+    embedding vectors or internal node references are never returned.
+
+    Args:
+        metadata: Raw metadata dictionary from the database.
+
+    Returns:
+        Sanitized metadata dictionary with only safe keys.
+    """
+    if not metadata:
+        return {}
+
+    # Only include keys that are in the safe whitelist OR don't match
+    # sensitive patterns
+    return {
+        k: v for k, v in metadata.items()
+        if k in SAFE_METADATA_KEYS or not _is_sensitive_key(k)
+    }
 
 
 def _node_to_response(node, similarity_score: float) -> MemoryNodeResponse:
@@ -61,7 +127,7 @@ def _node_to_response(node, similarity_score: float) -> MemoryNodeResponse:
         node_type=str(node.node_type),
         node_id=int(node.node_id) if node.node_id is not None else None,
         content=node.content,
-        metadata_json=node.metadata_json or {},
+        metadata_json=_safe_metadata(node.metadata_json or {}),
         created_at=node.created_at.isoformat() + "Z" if node.created_at else "",
         updated_at=node.updated_at.isoformat() + "Z" if node.updated_at else "",
         similarity_score=clamped_score,

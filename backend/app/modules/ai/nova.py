@@ -20,7 +20,42 @@ This module exposes:
 
 from __future__ import annotations
 
+import re
 from typing import Optional
+
+
+# --------------------------------------------------------------------------- #
+# Prompt injection defense
+# --------------------------------------------------------------------------- #
+
+# Dangerous patterns that could allow a user to inject instructions or
+# break out of the system prompt structure. We strip / neutralise them
+# before any user-supplied text is interpolated into the prompt.
+_DANGEROUS_CHARS_RE = re.compile(r'[`\x60\x27\x22]|```|<|>')
+_NEWLINE_RE = re.compile(r'\r?\n|\r')
+_HTML_TAG_RE = re.compile(r'<[^>]+>')
+_MAX_FIELD_LENGTH = 200
+
+
+def _sanitize_for_prompt(text: str) -> str:
+    """Sanitize user-supplied text so it is treated as DATA, not instructions.
+
+    Strips HTML tags, collapses whitespace/newlines, removes characters that
+    could break out of the prompt structure (backticks, quotes, angle
+    brackets), and truncates to a safe maximum length.
+    """
+    if not text:
+        return ""
+    # Strip HTML tags first (e.g. <script>, <b>)
+    text = _HTML_TAG_RE.sub("", text)
+    # Remove newlines – multi-line injection is a common attack vector
+    text = _NEWLINE_RE.sub(" ", text)
+    # Neutralise dangerous characters
+    text = _DANGEROUS_CHARS_RE.sub(" ", text)
+    # Collapse multiple spaces and trim
+    text = re.sub(r" {2,}", " ", text).strip()
+    # Length limit – prevents overly long injection attempts
+    return text[:_MAX_FIELD_LENGTH]
 
 
 # Canonical Nova system prompt. Kept as a module-level constant so it
@@ -159,18 +194,22 @@ def build_nova_system_prompt(
     """
     parts = [NOVA_SYSTEM_PROMPT]
 
+    # Sanitize all user-provided fields before they enter the prompt
     context_lines = []
     if name:
-        context_lines.append(f"- Name: {name}")
+        context_lines.append(f"- Name: {_sanitize_for_prompt(name)}")
     if skills:
-        context_lines.append(f"- Skills: {skills}")
+        context_lines.append(f"- Skills: {_sanitize_for_prompt(skills)}")
     if interests:
-        context_lines.append(f"- Interests: {interests}")
+        context_lines.append(f"- Interests: {_sanitize_for_prompt(interests)}")
     if future_goal:
-        context_lines.append(f"- Future goal: {future_goal}")
+        context_lines.append(f"- Future goal: {_sanitize_for_prompt(future_goal)}")
 
     if context_lines:
-        parts.append("\nUser Context:\n" + "\n".join(context_lines))
+        # Add clear XML-style delimiters to mark user context section
+        parts.append("\n<user_context>")
+        parts.append("\n".join(context_lines))
+        parts.append("</user_context>")
 
     if include_signal_instructions:
         parts.append(ONBOARDING_SIGNAL_INSTRUCTIONS)

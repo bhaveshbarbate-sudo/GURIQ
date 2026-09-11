@@ -6,6 +6,7 @@ import { ChatResponse, Message as MessageType } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { Send, Sparkles, Copy, Check, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef, useState, useCallback } from "react";
+import DOMPurify from "dompurify";
 
 interface NovaChatProps {
   className?: string;
@@ -101,27 +102,31 @@ export function NovaChat({
   };
 
   /**
-   * Safely escape HTML special characters to prevent XSS.
-   * Must be called BEFORE any markdown processing.
+   * Safely format markdown content with proper HTML sanitization.
+   * Uses dompurify to prevent XSS while allowing basic markdown formatting.
    */
-  const escapeHtml = (content: string) => {
-    return content
+  const formatMessage = (content: string) => {
+    // First escape the content to prevent any existing HTML from being processed
+    const escaped = content
       .replace(/&/g, "&amp;")
       .replace(/</g, "&lt;")
       .replace(/>/g, "&gt;")
       .replace(/"/g, "&quot;")
       .replace(/'/g, "&#039;")
       .replace(/\//g, "&#x2F;");
-  };
 
-  const formatMessage = (content: string) => {
-    // First escape all HTML, then apply safe markdown-like formatting
-    const escaped = escapeHtml(content);
-    return escaped
+    // Apply safe markdown formatting
+    let formatted = escaped
       .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
       .replace(/\*(.*?)\*/g, "<em>$1</em>")
       .replace(/`(.*?)`/g, "<code>$1</code>")
       .replace(/\n/g, "<br />");
+
+    // Sanitize the HTML to prevent XSS
+    return DOMPurify.sanitize(formatted, {
+      ALLOWED_TAGS: ['strong', 'em', 'code', 'br'],
+      ALLOWED_ATTR: []
+    });
   };
 
   return (

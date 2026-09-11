@@ -120,7 +120,7 @@ def client(test_db, monkeypatch):
 @pytest.fixture
 def test_user_factory(test_db):
     """Factory to create test users."""
-    def _create(email: str = "test@example.com", password: str = "password123"):
+    def _create(email: str = "test@example.com", password: str = "Password123!"):
         session = test_db()
         try:
             user = User(email=email, password_hash=hash_password(password))

@@ -10,8 +10,10 @@
     "type-check": "tsc --noEmit"
   },
   "dependencies": {
+    "@types/dompurify": "^3.0.5",
     "@vercel/config": "^0.6.1",
     "clsx": "^2.1.1",
+    "dompurify": "^3.4.15",
     "fontsource-inter": "^4.0.0",
     "fontsource-space-grotesk": "^4.0.0",
     "framer-motion": "^13.1.0",
