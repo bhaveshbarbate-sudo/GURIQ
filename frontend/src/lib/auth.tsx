@@ -1,7 +1,16 @@
 "use client";
 
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { getMe, hasToken, login, logout, removeToken, setToken, signup } from "./api";
+import {
+  getMe,
+  hasToken,
+  login,
+  logout,
+  refreshAccessToken,
+  removeToken,
+  setToken,
+  signup,
+} from "./api";
 import { UserResponse } from "./types";
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";
@@ -18,9 +27,22 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 async function fetchMe(): Promise<UserResponse | null> {
-  // No stored token → anonymous visitor. Never hit the API so public pages
-  // (landing, login, signup) never trigger a 401.
-  if (!hasToken()) return null;
+  // If we don't have an access token, attempt to restore the session
+  // using the HttpOnly refresh cookie before giving up. This keeps the
+  // user authenticated across page reloads and new serverless
+  // invocations.
+  if (!hasToken()) {
+    try {
+      const refreshedToken = await refreshAccessToken();
+      if (refreshedToken) {
+        setToken(refreshedToken);
+      } else {
+        return null;
+      }
+    } catch {
+      return null;
+    }
+  }
   try {
     return await getMe();
   } catch {

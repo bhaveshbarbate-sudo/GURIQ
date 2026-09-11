@@ -32,7 +32,14 @@ class Settings:
             origin.strip()
             for origin in os.getenv("CORS_ORIGINS", "").split(",")
             if origin.strip()
-        ] or ["http://localhost:3000", "http://127.0.0.1:3000", "https://guriq-frontend.vercel.app", "*.guriq-frontend.vercel.app"]
+        ] or [
+            "http://localhost:3000",
+            "http://127.0.0.1:3000",
+            "https://guriq-frontend.vercel.app",
+            "*.guriq-frontend.vercel.app",
+            "https://guriq-frontend-git-master-guriq.vercel.app",
+            "*.guriq-frontend-git-master-guriq.vercel.app"
+        ]
 
         # AI / Nova configuration. Provider keys (OPENAI_API_KEY, etc.)
         # are read directly by LiteLLM from the environment and are NOT
