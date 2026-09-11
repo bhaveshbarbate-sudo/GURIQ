@@ -57,7 +57,7 @@ export function NovaSidebar({
   };
 
   return (
-    <div className="flex flex-col h-full border-r border-slate-200 bg-white/80 backdrop-blur-sm">
+    <div className="flex flex-col h-full border-r border-slate-200 bg-white">
       {/* Header */}
       <div className="flex items-center justify-between p-4 border-b border-slate-200">
         <h2 className="text-lg font-semibold text-slate-900">Conversations</h2>
@@ -94,10 +94,10 @@ export function NovaSidebar({
                   onClick={() => onSelectConversation(conversation.id)}
                   className={cn(
                     "w-full text-left px-3 py-2.5 rounded-xl transition-colors",
-                    "hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500/20",
+                    "hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-guriq/20",
                     activeConversationId === conversation.id
-                      ? "bg-emerald-50 text-slate-900"
-                      : "text-slate-700 hover:text-slate-900"
+                      ? "bg-mist text-deep-forest"
+                      : "text-slate-700 hover:text-deep-forest"
                   )}
                   role="option"
                   aria-selected={activeConversationId === conversation.id}

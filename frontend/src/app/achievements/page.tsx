@@ -1,7 +1,5 @@
 "use client";
 
-import { Card, CardContent } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ProtectedRoute } from "@/components/protected-route";
 import { getRoadmap, getTodaysMissions } from "@/lib/api";
@@ -52,15 +50,26 @@ function Achievements() {
         <p className="text-sm text-slate-500">Milestones that mark your growth journey.</p>
       </header>
 
-      <Card className="glass border-dashed border-emerald-200/70">
-        <CardContent className="py-12">
-          <EmptyState
-            icon={Award}
-            title="Achievements are coming soon"
-            description="GURIQ will recognize your consistency here — mission streaks, roadmap milestones, and reflection quality. This system is on the roadmap and will light up as it ships."
-          />
-        </CardContent>
-      </Card>
+      <section aria-label="Achievements coming soon" className="qm-surface">
+        <div className="flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-mist">
+            <Award size={26} className="text-guriq" />
+          </div>
+          <div className="space-y-2">
+            <h2 className="font-display text-lg font-semibold text-slate-900">
+              Achievements are coming soon
+            </h2>
+            <p className="text-sm text-slate-500">
+              GURIQ will recognize your consistency here — mission streaks, roadmap
+              milestones, and reflection quality. This system is on the roadmap and
+              will light up as it ships.
+            </p>
+          </div>
+          <span className="inline-flex items-center rounded-full border border-emerald-200/70 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
+            On the roadmap
+          </span>
+        </div>
+      </section>
 
       {!loading && (
         <section aria-label="Current progress signals">
@@ -69,42 +78,38 @@ function Achievements() {
           </h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <Link href="/missions" className="group block">
-              <Card className="h-full transition-transform duration-200 group-hover:-translate-y-0.5">
-                <CardContent className="p-5">
-                  <div className="mb-3 flex items-center gap-2 text-sm font-medium text-slate-900">
-                    <ListTodo size={16} className="text-emerald-600" />
-                    Today&apos;s missions
-                  </div>
-                  {missionStats.total > 0 ? (
-                    <ProgressBar
-                      value={(missionStats.done / missionStats.total) * 100}
-                      label={`${missionStats.done} of ${missionStats.total} completed`}
-                    />
-                  ) : (
-                    <p className="text-sm text-slate-500">No missions scheduled for today yet.</p>
-                  )}
-                </CardContent>
-              </Card>
+              <div className="qm-surface p-5 transition-shadow duration-200 group-hover:shadow-[0_6px_16px_rgba(16,23,19,0.1)]">
+                <div className="mb-3 flex items-center gap-2 text-sm font-medium text-slate-900">
+                  <ListTodo size={16} className="text-emerald-600" />
+                  Today&apos;s missions
+                </div>
+                {missionStats.total > 0 ? (
+                  <ProgressBar
+                    value={normalizePercent((missionStats.done / missionStats.total) * 100)}
+                    label={`${missionStats.done} of ${missionStats.total} completed`}
+                  />
+                ) : (
+                  <p className="text-sm text-slate-500">No missions scheduled for today yet.</p>
+                )}
+              </div>
             </Link>
 
             <Link href="/roadmap" className="group block">
-              <Card className="h-full transition-transform duration-200 group-hover:-translate-y-0.5">
-                <CardContent className="p-5">
-                  <div className="mb-3 flex items-center gap-2 text-sm font-medium text-slate-900">
-                    <Compass size={16} className="text-emerald-600" />
-                    Roadmap
-                  </div>
-                  {roadmap ? (
-                    <p className="text-sm text-slate-700">
-                      {roadmap.summary || "Your active roadmap"}
-                    </p>
-                  ) : (
-                    <p className="text-sm text-slate-500">
-                      Create a roadmap to start tracking your path.
-                    </p>
-                  )}
-                </CardContent>
-              </Card>
+              <div className="qm-surface p-5 transition-shadow duration-200 group-hover:shadow-[0_6px_16px_rgba(16,23,19,0.1)]">
+                <div className="mb-3 flex items-center gap-2 text-sm font-medium text-slate-900">
+                  <Compass size={16} className="text-emerald-600" />
+                  Roadmap
+                </div>
+                {roadmap ? (
+                  <p className="text-sm text-slate-700">
+                    {roadmap.summary || "Your active roadmap"}
+                  </p>
+                ) : (
+                  <p className="text-sm text-slate-500">
+                    Create a roadmap to start tracking your path.
+                  </p>
+                )}
+              </div>
             </Link>
           </div>
         </section>

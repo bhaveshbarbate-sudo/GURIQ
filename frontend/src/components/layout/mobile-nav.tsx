@@ -15,11 +15,9 @@ import { usePathname } from "next/navigation";
 
 const mobileItems = [
   { href: "/dashboard", label: "Home", icon: LayoutDashboard },
-  { href: "/roadmap", label: "Roadmap", icon: Compass },
   { href: "/missions", label: "Missions", icon: ListTodo },
   { href: "/progress", label: "Progress", icon: BarChart3 },
   { href: "/nova", label: "Nova", icon: MessageCircle },
-  { href: "/achievements", label: "Awards", icon: Award },
   { href: "/profile", label: "Profile", icon: User },
 ];
 

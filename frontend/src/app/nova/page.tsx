@@ -131,7 +131,7 @@ function Nova() {
   }, [activeConversation?.messages]);
 
   return (
-    <div className="flex h-full min-h-[calc(100vh-4rem)] -mx-4 sm:-mx-6 lg:-mx-8 -my-6 sm:-my-6 lg:-my-8">
+    <div className="flex h-full min-h-[calc(100vh-4rem)]">
       {/* Mobile sidebar overlay */}
       {sidebarOpen && (
         <div
@@ -141,10 +141,10 @@ function Nova() {
         />
       )}
 
-      {/* Sidebar */}
+      {/* Left sidebar column: conversation list with subtle hover states, no glass blur */}
       <aside
         className={cn(
-          "fixed lg:static inset-y-0 left-0 z-50 w-80 transform transition-transform duration-200 ease-in-out border-r border-slate-200",
+          "fixed lg:static inset-y-0 left-0 z-50 w-80 transform transition-transform duration-200 ease-in-out bg-white border-r border-slate-200",
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
@@ -159,10 +159,10 @@ function Nova() {
         />
       </aside>
 
-      {/* Main chat area */}
+      {/* Main chat area: centered max-width chat bubbles, opaque surfaces */}
       <main className="flex-1 flex flex-col min-w-0 lg:pl-0">
         {/* Mobile header with sidebar toggle */}
-        <header className="lg:hidden flex items-center justify-between p-4 border-b border-slate-200 bg-white/80 backdrop-blur-sm sticky top-0 z-10">
+        <header className="lg:hidden flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-white sticky top-0 z-10">
           <button
             onClick={() => setSidebarOpen(true)}
             className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
@@ -170,47 +170,47 @@ function Nova() {
           >
             <Menu size={24} />
           </button>
-          <h1 className="text-lg font-semibold text-slate-900">Nova</h1>
+          <h1 className="text-lg font-semibold text-deep-forest">Nova</h1>
           <div className="w-10" />
         </header>
 
-        {/* Desktop header */}
-        <header className="hidden lg:flex items-center justify-between p-4 border-b border-slate-200 bg-white/80 backdrop-blur-sm sticky top-0 z-10">
+        {/* Desktop header - opaque surface, no glass blur */}
+        <header className="hidden lg:flex items-center justify-between px-8 py-4 border-b border-slate-200 bg-white sticky top-0 z-10">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-sm">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-guriq text-white shadow-sm">
               <Bot size={20} />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-slate-900">Nova</h1>
-              <p className="text-xs text-slate-500">Your AI growth mentor</p>
+              <h1 className="text-xl font-bold text-deep-forest">Nova</h1>
+              <p className="text-xs text-slate-green">Your AI growth mentor</p>
             </div>
           </div>
           <div className="flex items-center gap-2">
             <button
               onClick={loadHealth}
-              className="p-2 rounded-lg text-slate-500 hover:bg-slate-100"
+              className="p-2 rounded-lg text-slate-green hover:bg-slate-100"
               aria-label="Refresh Nova status"
               disabled={healthLoading}
             >
               <RefreshCw size={16} className={healthLoading ? "animate-spin" : ""} />
             </button>
             {!healthLoading && health?.nova_ready && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-medium text-emerald-800">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-success/10 px-2.5 py-1 text-xs font-medium text-success">
+                <span className="h-1.5 w-1.5 rounded-full bg-success" />
                 Online
               </span>
             )}
             {!healthLoading && !health?.nova_ready && (
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-100 px-2.5 py-1 text-xs font-medium text-rose-800">
-                <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-danger/10 px-2.5 py-1 text-xs font-medium text-danger">
+                <span className="h-1.5 w-1.5 rounded-full bg-danger" />
                 Offline
               </span>
             )}
           </div>
         </header>
 
-        {/* Chat area */}
-        <div className="flex-1 flex flex-col overflow-hidden min-h-0">
+        {/* Chat area - centered max-width chat bubbles, Mist background */}
+        <div className="flex-1 flex flex-col overflow-hidden min-h-0 bg-mist">
           <NovaChat
             conversationId={activeConversationId}
             initialMessages={activeConversation?.messages || []}

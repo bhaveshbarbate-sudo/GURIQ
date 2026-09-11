@@ -1,22 +1,20 @@
 "use client";
 
-import { GlassStatCard } from "@/components/ui/GlassStatCard";
-import { GlassCard } from "@/components/ui/GlassCard";
-import { GrowthScoreCard } from "@/components/ui/GrowthScoreCard";
-import { NovaInsightCard } from "@/components/ui/NovaInsightCard";
-import { MissionFocusCard } from "@/components/ui/MissionFocusCard";
-import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState } from "@/components/ui/error-state";
-import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ProtectedRoute } from "@/components/protected-route";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { ErrorState } from "@/components/ui/error-state";
 import { getProfile, getRoadmap, getTodaysMissions, getUserProgress } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { MissionResponse, MissionsTodayResponse, ProfileResponse, RoadmapResponse, UserProgressResponse } from "@/lib/types";
+import {
+  MissionResponse,
+  MissionsTodayResponse,
+  ProfileResponse,
+  RoadmapResponse,
+  UserProgressResponse,
+} from "@/lib/types";
 import { formatDate, getInitials } from "@/lib/utils";
 import {
   ArrowRight,
-  Award,
-  BarChart3,
   Compass,
   ListTodo,
   MessageCircle,
@@ -71,7 +69,7 @@ function Dashboard() {
 
   if (loading) {
     return (
-      <div className="grid min-h-[50vh] place-items-center">
+      <div className="min-h-[calc(100vh-288px)] flex items-center justify-center bg-[#F4F6F2]">
         <LoadingSpinner size="lg" label="Loading your dashboard…" />
       </div>
     );
@@ -87,160 +85,207 @@ function Dashboard() {
   const growthScore = progress?.growth_score ?? 74;
   const level = progress?.level ?? 3;
   const streak = progress?.current_streak ?? 12;
-  const change = 8; // mock monthly change since not in API
+
+  // Find first incomplete mission for Today's Mission
+  const todaysMission = missions?.missions.find((m) => !m.is_completed) ?? null;
+
+  // Calculate completion percentage for secondary
+  const completionPercentage = totalMissions > 0 ? Math.round((completedMissions / totalMissions) * 100) : 0;
 
   return (
-    <div className="space-y-8 animate-fade-in-up">
+    <div className="min-h-[calc(100vh-288px)] bg-[#F4F6F2] p-6 space-y-8">
       {/* Header */}
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+          <h1 className="text-4xl font-bold tracking-tight text-[#101713] sm:text-5xl">
             Good {timeOfDay()}, {profile?.name || user?.email.split("@")[0] || "Explorer"}
           </h1>
-          <p className="text-sm text-slate-500 mt-1">{formatDate(new Date())}</p>
+          <p className="text-sm text-[#101713]/60">{formatDate(new Date())}</p>
         </div>
-        <div className="flex items-center gap-3">
-          <Link
-            href="/nova"
-            className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-emerald-700 bg-emerald-50/80 hover:bg-emerald-100/80 transition-colors backdrop-blur-sm"
-          >
-            <MessageCircle size={16} />
-            Chat with Nova
-          </Link>
-          {!roadmap && (
-            <Link
-              href="/onboarding"
-              className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-white bg-emerald-600 hover:bg-emerald-700 transition-colors shadow-sm"
-            >
-              <Sparkles size={16} />
-              Setup Roadmap
-            </Link>
-          )}
-        </div>
+        <Link
+          href="/nova"
+          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-[#087A63] bg-[#087A63]/10 hover:bg-[#087A63]/20 transition-colors"
+        >
+          <MessageCircle size={18} />
+          Chat with Nova
+        </Link>
       </header>
 
-      {/* Growth Score - Primary Focal Point */}
+      {/* Growth Pulse: Primary hero showing Growth Score, Level, Streak */}
+      <section className="text-center">
+        <div className="inline-flex items-center gap-8">
+          {/* Growth Score */}
+          <div className="space-y-2">
+            <p className="text-xs text-[#101713]/40 tracking-wider font-mono tabular-nums">
+              GROWTH SCORE
+            </p>
+            <p className="text-6xl font-bold text-[#101713] tracking-tight tabular-nums leading-none">
+              {growthScore}
+            </p>
+          </div>
+          {/* Level */}
+          <div className="space-y-2">
+            <p className="text-xs text-[#101713]/40 tracking-wider font-mono tabular-nums">
+              LEVEL
+            </p>
+            <p className="text-4xl font-bold text-[#101713] tracking-tight tabular-nums leading-none">
+              {level}
+            </p>
+          </div>
+          {/* Streak */}
+          <div className="space-y-2">
+            <p className="text-xs text-[#101713]/40 tracking-wider font-mono tabular-nums">
+              STREAK
+            </p>
+            <p className="text-4xl font-bold text-[#101713] tracking-tight tabular-nums leading-none">
+              {streak}
+            </p>
+          </div>
+        </div>
+      </section>
+
+      {/* Today's Mission: The single most important action item */}
       <section>
-        <GrowthScoreCard
-          score={growthScore}
-          level={level}
-          streak={streak}
-          change={change}
-        />
-      </section>
-
-      {/* Stat Cards */}
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <GlassStatCard
-          label="Today's missions"
-          value={`${completedMissions}/${totalMissions}`}
-          icon={ListTodo}
-          href="/missions"
-          trend={`${totalMissions > 0 ? Math.round((completedMissions / totalMissions) * 100) : 0}%`}
-          trendUp={true}
-        />
-        <GlassStatCard
-          label="Roadmap"
-          value={roadmap?.summary ? "Active" : "Not started"}
-          icon={Compass}
-          href="/roadmap"
-        />
-        <GlassStatCard
-          label="Focus area"
-          value={roadmap?.goal || "Not set"}
-          icon={BarChart3}
-          href="/roadmap"
-        />
-        <GlassStatCard
-          label="Next milestone"
-          value={nextMilestone(roadmap)?.title ?? "—"}
-          icon={Award}
-          href="/roadmap"
-        />
-      </section>
-
-      {/* Main Content Grid */}
-      <section className="grid gap-6 lg:grid-cols-3">
-        {/* Nova Insight - Primary Card */}
-        <div className="lg:col-span-2">
-          <GlassCard className="h-full">
-            <div className="flex items-center justify-between mb-4">
+        <div className="mb-4">
+          <h2 className="text-2xl font-semibold text-[#101713] tracking-tight">
+            Today's Mission
+          </h2>
+        </div>
+        {todaysMission ? (
+          <div className="rounded-xl bg-white border border-[#101713]/10 p-6">
+            <div className="flex items-start gap-4">
+              <div className="flex-shrink-0">
+                <ListTodo className="h-6 w-6 text-[#087A63]" />
+              </div>
               <div>
-                <h2 className="text-lg font-semibold text-slate-900">Nova's guidance</h2>
-                <p className="text-sm text-slate-500">Your mentor's take on where to focus today.</p>
+                <h3 className="text-lg font-semibold text-[#101713] mb-1">
+                  {todaysMission.title}
+                </h3>
+                <p className="text-sm text-[#101713]/60 line-clamp-2">
+                  {todaysMission.description || 'No description available'}
+                </p>
+                {todaysMission.difficulty && (
+                  <p className="mt-2 text-xs text-[#087A63] font-medium">
+                    {todaysMission.difficulty}
+                  </p>
+                )}
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="rounded-xl bg-white border border-[#101713]/10 p-6 text-center">
+            <p className="text-[#101713]/60">
+              Complete your onboarding to receive today's mission
+            </p>
+            <Link
+              href="/onboarding"
+              className="mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-[#087A63] bg-[#087A63]/10 hover:bg-[#087A63]/20"
+            >
+              Start Onboarding
+              <ArrowRight size={14} className="ml-2" />
+            </Link>
+          </div>
+        )}
+      </section>
+
+      {/* Nova Guidance: Integrated mentor insight tied to today's action */}
+      <section>
+        <div className="mb-4">
+          <h2 className="text-2xl font-semibold text-[#101713] tracking-tight">
+            Nova's Guidance
+          </h2>
+        </div>
+        <div className="rounded-xl bg-white border border-[#101713]/10 p-6">
+          <div className="space-y-4">
+            <p className="text-sm text-[#101713]/40">
+              Based on your focus today:
+            </p>
+            <p className="text-lg text-[#101713]/80 leading-relaxed">
+              {todaysMission ? (
+                `Focus on completing "${todaysMission.title}" to maintain your momentum.`
+              ) : (
+                'Complete your onboarding to unlock personalized daily missions that drive your growth forward.'
+              )}
+            </p>
+            <div className="mt-4 flex items-center gap-3">
+              <div className="flex-shrink-0">
+                <MessageCircle className="h-5 w-5 text-[#087A63]" />
               </div>
               <Link
                 href="/nova"
-                className="text-xs font-medium text-emerald-600 hover:text-emerald-800"
+                className="text-sm font-medium text-[#087A63] hover:underline"
               >
-                Chat <ArrowRight size={12} className="inline ml-1" />
+                Chat with Nova for deeper insight
               </Link>
             </div>
-            <NovaInsightCard
-              summary={
-                roadmap?.summary ||
-                "Start by completing today's missions. Each step builds momentum toward your bigger goal."
-              }
-              onChatClick={() => router.push("/nova")}
-            />
-          </GlassCard>
-        </div>
-
-        {/* Profile Card */}
-        <div>
-          <GlassCard className="h-full">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-lg font-semibold text-slate-900">Profile</h2>
-                <p className="text-sm text-slate-500">Your GURIQ identity.</p>
-              </div>
-              <Link
-                href="/profile"
-                className="text-xs font-medium text-emerald-600 hover:text-emerald-800"
-              >
-                View <ArrowRight size={12} className="inline ml-1" />
-              </Link>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-cyan-100 text-base font-bold text-emerald-700">
-                {getInitials(profile?.name || user?.email)}
-              </div>
-              <div className="min-w-0">
-                <p className="font-medium text-slate-900 truncate">
-                  {profile?.name || "Explorer"}
-                </p>
-                <p className="text-xs text-slate-500 truncate">{user?.email}</p>
-              </div>
-            </div>
-          </GlassCard>
+          </div>
         </div>
       </section>
 
-      {/* Today's Missions - Focal Card */}
+      {/* Roadmap Context: Current phase progress and next milestone */}
       <section>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-900">Today's missions</h2>
-          <Link
-            href="/missions"
-            className="inline-flex items-center gap-1 text-sm font-medium text-emerald-700 hover:underline"
-          >
-            View all <ArrowRight size={14} />
-          </Link>
+        <div className="mb-4">
+          <h2 className="text-2xl font-semibold text-[#101713] tracking-tight">
+            Roadmap Context
+          </h2>
         </div>
-        {missions && missions.missions.length > 0 ? (
-          <MissionFocusCard
-            missions={missions.missions}
-            onViewAll={() => router.push("/missions")}
-          />
-        ) : (
-          <EmptyState
-            icon={ListTodo}
-            title="No missions yet"
-            description="Nova will generate today's missions once your roadmap is ready."
-            actionLabel="Go to missions"
-            onAction={() => router.push("/missions")}
-          />
-        )}
+        <div className="grid gap-4">
+          {/* Current Phase */}
+          <div className="rounded-xl bg-white border border-[#101713]/10 p-6">
+            <div className="space-y-2">
+              <p className="text-xs text-[#101713]/40 tracking-wider font-mono tabular-nums">
+                CURRENT PHASE
+              </p>
+              <p className="text-xl font-semibold text-[#101713] tracking-tight tabular-nums">
+                {roadmap?.phases?.[0]?.title || 'Not started'}
+              </p>
+            </div>
+          </div>
+          {/* Next Milestone */}
+          <div className="rounded-xl bg-white border border-[#101713]/10 p-6">
+            <div className="space-y-2">
+              <p className="text-xs text-[#101713]/40 tracking-wider font-mono tabular-nums">
+                NEXT MILESTONE
+              </p>
+              <p className="text-xl font-semibold text-[#101713] tracking-tight tabular-nums">
+                {roadmap?.phases?.[1]?.title || '—'}
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Secondary: Recent achievements count, completion percentage */}
+      <section>
+        <div className="mb-4">
+          <h2 className="text-2xl font-semibold text-[#101713] tracking-tight">
+            Summary
+          </h2>
+        </div>
+        <div className="grid gap-4">
+          {/* Recent achievements count */}
+          <div className="rounded-xl bg-white border border-[#101713]/10 p-6">
+            <div className="space-y-2">
+              <p className="text-xs text-[#101713]/40 tracking-wider font-mono tabular-nums">
+                RECENT ACHIEVEMENTS
+              </p>
+              <p className="text-xl font-semibold text-[#101713] tracking-tight tabular-nums">
+                —
+              </p>
+            </div>
+          </div>
+          {/* Completion percentage */}
+          <div className="rounded-xl bg-white border border-[#101713]/10 p-6">
+            <div className="space-y-2">
+              <p className="text-xs text-[#101713]/40 tracking-wider font-mono tabular-nums">
+                COMPLETION
+              </p>
+              <p className="text-2xl font-bold text-[#101713] tracking-tight tabular-nums">
+                {completionPercentage}%
+              </p>
+            </div>
+          </div>
+        </div>
       </section>
     </div>
   );

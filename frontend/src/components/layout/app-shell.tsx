@@ -4,6 +4,7 @@ import { useAuth } from "@/lib/auth";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { usePathname } from "next/navigation";
 import { MobileNav } from "./mobile-nav";
+import { Header } from "./header";
 import { Sidebar } from "./sidebar";
 
 /** Routes that always render with public chrome (no sidebar / bottom nav). */
@@ -23,7 +24,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (status === "loading") {
     return (
-      <div className="grid min-h-screen place-items-center bg-sand-50">
+      <div className="grid min-h-screen place-items-center bg-mist">
         <LoadingSpinner size="lg" label="Starting GURIQ…" />
       </div>
     );
@@ -34,11 +35,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-sand-50/60">
+    <div className="min-h-screen bg-mist">
       <Sidebar />
-      <main className="min-h-screen pb-24 transition-all duration-200 lg:ml-64 lg:pb-0">
-        <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">{children}</div>
-      </main>
+      <div className="lg:ml-[288px]">
+        <Header />
+        <main className="min-h-screen pb-24 transition-all duration-200 lg:pb-0">
+          <div className="mx-auto w-full max-w-[1120px] px-5 py-6 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
+            {children}
+          </div>
+        </main>
+      </div>
       <MobileNav />
     </div>
   );

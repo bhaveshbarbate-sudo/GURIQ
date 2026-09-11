@@ -8,8 +8,8 @@ export function Card({ children, className, ...props }: CardProps) {
   return (
     <div
       className={cn(
-        "rounded-2xl border border-white/60 bg-white/80 p-5 shadow-[0_8px_30px_rgb(0,0,0,0.04)] backdrop-blur-sm",
-        "transition-shadow duration-200 hover:shadow-[0_12px_40px_rgb(0,0,0,0.06)]",
+        "qm-surface p-5",
+        "transition-shadow duration-200 hover:shadow-[0_6px_16px_rgba(16,23,19,0.1)]",
         className
       )}
       {...props}

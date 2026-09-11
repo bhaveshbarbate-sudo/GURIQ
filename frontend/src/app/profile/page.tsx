@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Textarea } from "@/components/ui/textarea";
@@ -46,13 +45,13 @@ function Profile() {
       if (err.status === 404) {
         const newProfile = await updateProfile({ name: user?.email.split("@")[0] || "Explorer" });
         setProfile(newProfile);
-      setForm({
-        name: newProfile.name,
-        age: newProfile.age,
-        skills: newProfile.skills,
-        interests: newProfile.interests,
-        future_goal: newProfile.future_goal,
-      });
+        setForm({
+          name: newProfile.name,
+          age: newProfile.age,
+          skills: newProfile.skills,
+          interests: newProfile.interests,
+          future_goal: newProfile.future_goal,
+        });
       } else {
         throw err;
       }
@@ -98,38 +97,49 @@ function Profile() {
         </Button>
       </header>
 
-      <Card>
-        <CardHeader>
+      <div className="qm-surface p-6">
+        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-cyan-100 text-lg font-bold text-emerald-700">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-mist text-lg font-bold text-guriq">
               {getInitials(profile?.name || user?.email)}
             </div>
             <div>
-              <CardTitle>{profile?.name || "Explorer"}</CardTitle>
-              <CardDescription>{user?.email}</CardDescription>
+              <h2 className="text-base font-semibold text-slate-900">{profile?.name || "Explorer"}</h2>
+              <p className="text-sm text-slate-500">{user?.email}</p>
             </div>
           </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              label="Name"
-              value={form.name ?? ""}
-              onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-            />
-            <Input
-              label="Age"
-              type="number"
-              value={form.age ?? ""}
-              onChange={(e) => setForm((f) => ({ ...f, age: parseInt(e.target.value) || null }))}
-            />
+          <div className="flex items-center gap-3 pt-2 sm:pt-0">
+            <Button onClick={handleSave} isLoading={saving} leftIcon={<Save size={16} />}>
+              Save changes
+            </Button>
+            {saved && <span className="text-sm text-emerald-700">Saved.</span>}
           </div>
+        </div>
+
+        <div className="mt-6 grid gap-5 sm:grid-cols-2">
+          <Input
+            label="Name"
+            value={form.name ?? ""}
+            onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+          />
+          <Input
+            label="Age"
+            type="number"
+            value={form.age ?? ""}
+            onChange={(e) => setForm((f) => ({ ...f, age: parseInt(e.target.value) || null }))}
+          />
+        </div>
+
+        <div className="mt-5">
           <Input
             label="Future Goal"
             value={form.future_goal ?? ""}
             onChange={(e) => setForm((f) => ({ ...f, future_goal: e.target.value }))}
             placeholder="Your long-term objective"
           />
+        </div>
+
+        <div className="mt-5 grid gap-5 sm:grid-cols-2">
           <Input
             label="Skills (comma separated)"
             value={form.skills ?? ""}
@@ -152,32 +162,24 @@ function Profile() {
             }
             placeholder="Design, AI, writing..."
           />
+        </div>
+      </div>
 
-          <div className="flex items-center gap-3 pt-2">
-            <Button onClick={handleSave} isLoading={saving} leftIcon={<Save size={16} />}>
-              Save changes
-            </Button>
-            {saved && <span className="text-sm text-emerald-700">Saved.</span>}
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <User size={18} /> Account
-          </CardTitle>
-          <CardDescription>Basic account information from GURIQ.</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm">
+      <div className="qm-surface p-6">
+        <div className="mb-4 flex items-center gap-2">
+          <User size={18} className="text-slate-700" />
+          <h2 className="text-base font-semibold text-slate-900">Account</h2>
+        </div>
+        <p className="mb-3 text-sm text-slate-500">Basic account information from GURIQ.</p>
+        <div className="space-y-2 text-sm">
           <p>
             <span className="text-slate-500">Email:</span> {user?.email}
           </p>
           <p>
             <span className="text-slate-500">User ID:</span> {user?.id}
           </p>
-        </CardContent>
-      </Card>
+        </div>
+      </div>
     </div>
   );
 }

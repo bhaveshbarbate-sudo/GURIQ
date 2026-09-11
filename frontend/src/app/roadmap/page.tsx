@@ -2,16 +2,12 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
-import { ErrorState } from "@/components/ui/error-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
-import { ProgressBar } from "@/components/ui/progress-bar";
 import { ProtectedRoute } from "@/components/protected-route";
 import * as missionApi from "@/lib/api";
 import { RoadmapResponse } from "@/lib/types";
-import { normalizePercent } from "@/lib/utils";
-import { CheckCircle2, Circle, Compass, RefreshCw, Sparkles } from "lucide-react";
+import { Compass, RefreshCw, Sparkles } from "lucide-react";
 import { useEffect, useState } from "react";
 
 export default function RoadmapPage() {
@@ -124,10 +120,10 @@ function Roadmap() {
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          <h1 className="text-2xl font-bold tracking-tight text-deep-forest sm:text-3xl">
             Your roadmap
           </h1>
-          <p className="text-sm text-slate-500">{roadmap.summary || roadmap.goal || "Built for your goals."}</p>
+          <p className="text-sm text-slate-green">{roadmap.summary || roadmap.goal || "Built for your goals."}</p>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={handleRebuild} isLoading={isRebuilding} leftIcon={<RefreshCw size={16} />}>
@@ -139,51 +135,58 @@ function Roadmap() {
         </div>
       </header>
 
-      <Card>
-        <CardContent className="p-5">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-slate-500">Duration</p>
-              <p className="text-lg font-semibold text-slate-900">{roadmap.duration_days} days</p>
-            </div>
-            <div className="text-right">
-              <p className="text-sm font-medium text-slate-500">Created</p>
-              <p className="text-lg font-semibold text-slate-900">
-                {roadmap.created_at ? new Date(roadmap.created_at).toLocaleDateString() : "Today"}
-              </p>
-            </div>
+      <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="text-sm font-medium text-slate-green">Duration</p>
+            <p className="text-lg font-semibold text-deep-forest">{roadmap.duration_days} days</p>
           </div>
-        </CardContent>
-      </Card>
+          <div className="text-right">
+            <p className="text-sm font-medium text-slate-green">Created</p>
+            <p className="text-lg font-semibold text-deep-forest">
+              {roadmap.created_at ? new Date(roadmap.created_at).toLocaleDateString() : "Today"}
+            </p>
+          </div>
+        </div>
+      </div>
 
       <div className="space-y-4">
         {(roadmap.phases ?? []).length === 0 && (
           <EmptyState icon={Compass} title="Roadmap has no phases" description="Check back once Nova adds phases." />
         )}
         {(roadmap.phases ?? []).map((phase, index) => (
-          <Card key={phase.id || index}>
-            <CardHeader>
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <div className="mb-1 flex items-center gap-2">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-md bg-emerald-100 text-xs font-bold text-emerald-700">
-                      {index + 1}
-                    </span>
-                    <CardTitle>{phase.title}</CardTitle>
-                  </div>
-                  {phase.description && <CardDescription>{phase.description}</CardDescription>}
+          <div
+            key={phase.id || index}
+            className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <div className="mb-1 flex items-center gap-2">
+                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-guriq text-xs font-bold text-white">
+                    {index + 1}
+                  </span>
+                  <h3 className="text-base font-semibold text-deep-forest">{phase.title}</h3>
                 </div>
-                <Badge variant={phase.status === "completed" ? "success" : "neutral"}>
-                  {phase.status?.replace("_", " ") || "Not started"}
-                </Badge>
+                {phase.description && <p className="mt-1 text-sm text-slate-green">{phase.description}</p>}
               </div>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="text-xs text-slate-500">Duration: {phase.duration_days} days</div>
-              {/* Backend RoadmapPhaseResponse does not include tasks.
-                  Task-level detail will be added when backend supports it. */}
-            </CardContent>
-          </Card>
+              <Badge
+                variant={
+                  phase.status === "completed"
+                    ? "success"
+                    : phase.status === "in_progress"
+                      ? "default"
+                      : "neutral"
+                }
+              >
+                {phase.status?.replace("_", " ") || "Not started"}
+              </Badge>
+            </div>
+            <div className="mt-3 text-xs text-slate-green">
+              Duration: {phase.duration_days} days
+            </div>
+            {/* Backend RoadmapPhaseResponse does not include tasks.
+                Task-level detail will be added when backend supports it. */}
+          </div>
         ))}
       </div>
     </div>

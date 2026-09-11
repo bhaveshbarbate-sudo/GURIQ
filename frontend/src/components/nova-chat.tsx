@@ -125,169 +125,169 @@ export function NovaChat({
   };
 
   return (
-    <div className={cn("flex flex-col rounded-2xl border border-white/60 bg-white/80 shadow-sm backdrop-blur-sm h-full", className)}>
-      <div
-        ref={scrollRef}
-        className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5"
-      >
-        {messages.length === 0 && (
-          <div className="flex flex-col items-center justify-center py-10 text-center">
-            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-sm">
-              <Sparkles size={22} />
-            </div>
-            <p className="text-sm font-medium text-slate-900">Nova is here to help</p>
-            <p className="max-w-xs text-xs text-slate-500">
-              Ask about your career, today's focus, or anything you're working toward.
-            </p>
-          </div>
-        )}
-
-        {messages.map((message) => (
-          <div
-            key={message.id}
-            className={cn("flex w-full gap-3", message.role === "user" ? "justify-end" : "justify-start")}
-          >
-            {message.role === "assistant" && (
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-sm">
-                <Sparkles size={16} />
+    <div className={cn("flex flex-col h-full bg-mist", className)}>
+      <div className="flex-1 flex flex-col rounded-2xl border border-slate-200 bg-white shadow-sm mx-auto w-full max-w-3xl">
+        <div
+          ref={scrollRef}
+          className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5"
+        >
+          {messages.length === 0 && (
+            <div className="flex flex-col items-center justify-center py-10 text-center">
+              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-sm">
+                <Sparkles size={22} />
               </div>
-            )}
+              <p className="text-sm font-medium text-slate-900">Nova is here to help</p>
+              <p className="max-w-xs text-xs text-slate-500">
+                Ask about your career, today's focus, or anything you're working toward.
+              </p>
+            </div>
+          )}
+
+          {messages.map((message) => (
             <div
-              className={cn(
-                "group max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed sm:max-w-[75%]",
-                message.role === "user"
-                  ? "bg-emerald-600 text-white rounded-br-md"
-                  : "bg-slate-100 text-slate-800 rounded-bl-md"
-              )}
+              key={message.id}
+              className={cn("flex w-full gap-3", message.role === "user" ? "justify-end" : "justify-start")}
             >
-              <div 
-                className="prose prose-sm max-w-none"
-                dangerouslySetInnerHTML={{ __html: formatMessage(message.content) }}
-              />
-              <div className="flex items-center justify-end gap-1 mt-2 opacity-0 group-hover:opacity-100">
-                {message.role === "assistant" && (
-                  <>
-                    <button
-                      onClick={() => copyToClipboard(message.content)}
-                      className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
-                      aria-label="Copy message"
-                      title="Copy"
-                    >
-                      <Copy size={12} />
-                    </button>
-                    <button
-                      onClick={async () => {
-                        if (!currentConversationId || isLoading || isRegenerating) return;
-                        setIsRegenerating(true);
-                        try {
-                          const response = await regenerateNova({
-                            conversation_id: parseInt(currentConversationId, 10),
-                          });
-                          // Replace the last assistant message with the regenerated one
-                          setMessages(prev => {
-                            const newMessages = [...prev];
-                            // Find the last assistant message index
-                            for (let i = newMessages.length - 1; i >= 0; i--) {
-                              if (newMessages[i].role === "assistant") {
-                                newMessages[i] = {
-                                  ...newMessages[i],
-                                  content: response.reply,
-                                };
-                                break;
-                              }
-                            }
-                            return newMessages;
-                          });
-                          if (response.conversation_id) {
-                            setCurrentConversationId(String(response.conversation_id));
-                          }
-                        } catch (err) {
-                          setError(err instanceof Error ? err.message : "Failed to regenerate.");
-                        } finally {
-                          setIsRegenerating(false);
-                        }
-                      }}
-                      className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
-                      aria-label="Regenerate response"
-                      title="Regenerate Nova's last response"
-                    >
-                      <RotateCcw size={12} />
-                    </button>
-                  </>
+              {message.role === "assistant" && (
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-sm">
+                  <Sparkles size={16} />
+                </div>
+              )}
+              <div
+                className={cn(
+                  "group max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed sm:max-w-[75%]",
+                  message.role === "user"
+                    ? "bg-emerald-600 text-white rounded-br-md"
+                    : "bg-slate-100 text-slate-800 rounded-bl-md"
                 )}
+              >
+                <div
+                  className="prose prose-sm max-w-none"
+                  dangerouslySetInnerHTML={{ __html: formatMessage(message.content) }}
+                />
+                <div className="flex items-center justify-end gap-1 mt-2 opacity-0 group-hover:opacity-100">
+                  {message.role === "assistant" && (
+                    <>
+                      <button
+                        onClick={() => copyToClipboard(message.content)}
+                        className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
+                        aria-label="Copy message"
+                        title="Copy"
+                      >
+                        <Copy size={12} />
+                      </button>
+                      <button
+                        onClick={async () => {
+                          if (!currentConversationId || isLoading || isRegenerating) return;
+                          setIsRegenerating(true);
+                          try {
+                            const response = await regenerateNova({
+                              conversation_id: parseInt(currentConversationId, 10),
+                            });
+                            setMessages(prev => {
+                              const newMessages = [...prev];
+                              for (let i = newMessages.length - 1; i >= 0; i--) {
+                                if (newMessages[i].role === "assistant") {
+                                  newMessages[i] = {
+                                    ...newMessages[i],
+                                    content: response.reply,
+                                  };
+                                  break;
+                                }
+                              }
+                              return newMessages;
+                            });
+                            if (response.conversation_id) {
+                              setCurrentConversationId(String(response.conversation_id));
+                            }
+                          } catch (err) {
+                            setError(err instanceof Error ? err.message : "Failed to regenerate.");
+                          } finally {
+                            setIsRegenerating(false);
+                          }
+                        }}
+                        className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
+                        aria-label="Regenerate response"
+                        title="Regenerate Nova's last response"
+                      >
+                        <RotateCcw size={12} />
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+              {message.role === "user" && (
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600">
+                  <span className="text-xs font-medium">
+                    {message.content.slice(0, 1).toUpperCase()}
+                  </span>
+                </div>
+              )}
+            </div>
+          ))}
+
+          {isLoading && (
+            <div className="flex justify-start">
+              <div className="flex items-center gap-2 rounded-2xl rounded-bl-md bg-slate-100 px-4 py-3 text-sm text-slate-600 group">
+                <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.3s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.15s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500" />
+                <button
+                  onClick={() => setIsLoading(false)}
+                  className="ml-2 p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                  aria-label="Stop generating"
+                  title="Stop"
+                >
+                  <X size={14} />
+                </button>
               </div>
             </div>
-            {message.role === "user" && (
-              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-slate-200 text-slate-600">
-                <span className="text-xs font-medium">
-                  {message.content.slice(0, 1).toUpperCase()}
-                </span>
+          )}
+
+          {error && (
+            <div className="flex justify-center">
+              <div className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-600">
+                <span>{error}</span>
+                <button
+                  onClick={() => setError(null)}
+                  className="p-1 rounded text-rose-400 hover:text-rose-600 hover:bg-rose-100"
+                  aria-label="Dismiss error"
+                >
+                  <X size={14} />
+                </button>
               </div>
-            )}
-          </div>
-        ))}
-
-        {isLoading && (
-          <div className="flex justify-start">
-            <div className="flex items-center gap-2 rounded-2xl rounded-bl-md bg-slate-100 px-4 py-3 text-sm text-slate-600 group">
-              <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.3s]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.15s]" />
-              <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500" />
-              <button
-                onClick={() => setIsLoading(false)}
-                className="ml-2 p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                aria-label="Stop generating"
-                title="Stop"
-              >
-                <X size={14} />
-              </button>
             </div>
-          </div>
-        )}
+          )}
 
-        {error && (
-          <div className="flex justify-center">
-            <div className="flex items-center gap-2 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-600">
-              <span>{error}</span>
-              <button
-                onClick={() => setError(null)}
-                className="p-1 rounded text-rose-400 hover:text-rose-600 hover:bg-rose-100"
-                aria-label="Dismiss error"
-              >
-                <X size={14} />
-              </button>
-            </div>
-          </div>
-        )}
-
-        <div ref={messagesEndRef} />
-      </div>
-
-      <form onSubmit={handleSubmit} className="border-t border-slate-100 p-3 sm:p-4">
-        <div className="flex items-end gap-2">
-          <textarea
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={handleKeyDown}
-            placeholder={placeholder}
-            className="flex-1 min-h-[44px] max-h-32 rounded-xl border border-slate-200 bg-white/70 px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-emerald-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/15 resize-none"
-            rows={1}
-            disabled={isLoading}
-          />
-          <Button 
-            type="submit" 
-            isLoading={isLoading} 
-            disabled={!input.trim() || isLoading} 
-            leftIcon={<Send size={16} />}
-            className="h-10"
-          >
-            Send
-          </Button>
+          <div ref={messagesEndRef} />
         </div>
-        <p className="mt-2 text-xs text-slate-400 text-center">
-          Press Enter to send, Shift+Enter for new line
-        </p>
-      </form>
+
+        <form onSubmit={handleSubmit} className="border-t border-slate-100 p-3 sm:p-4">
+          <div className="flex items-end gap-2">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              placeholder={placeholder}
+              className="flex-1 min-h-[44px] max-h-32 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-guriq focus:outline-none focus:ring-4 focus:ring-guriq/15 resize-none"
+              rows={1}
+              disabled={isLoading}
+            />
+            <Button
+              type="submit"
+              isLoading={isLoading}
+              disabled={!input.trim() || isLoading}
+              leftIcon={<Send size={16} />}
+              className="h-10"
+            >
+              Send
+            </Button>
+          </div>
+          <p className="mt-2 text-xs text-slate-400 text-center">
+            Press Enter to send, Shift+Enter for new line
+          </p>
+        </form>
+      </div>
     </div>
   );
 }
