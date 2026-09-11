@@ -31,13 +31,15 @@ export function Sidebar() {
   const { user, logout } = useAuth();
 
   return (
-    <aside className="fixed inset-y-0 left-0 z-40 hidden w-64 flex-col border-r border-white/50 bg-white/70 backdrop-blur-xl lg:flex">
+    <aside className="flex h-full w-64 flex-col border-r border-white/50 bg-white/70 backdrop-blur-lg lg:flex">
+      {/* Brand */}
       <div className="flex h-16 items-center border-b border-slate-100 px-6">
         <Link href="/" aria-label="GURIQ home">
           <GuriqLogo />
         </Link>
       </div>
 
+      {/* Navigation */}
       <nav className="flex-1 space-y-1 px-4 py-6">
         {navItems.map((item) => {
           const isActive = pathname === item.href || pathname.startsWith(`${item.href}/`);
@@ -61,6 +63,7 @@ export function Sidebar() {
         })}
       </nav>
 
+      {/* User section */}
       <div className="border-t border-slate-100 p-4">
         <div className="mb-3 flex items-center gap-3 rounded-xl bg-slate-50/70 p-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-cyan-100 text-sm font-bold text-emerald-700">
