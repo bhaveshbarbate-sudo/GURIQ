@@ -22,7 +22,7 @@ class UserFactory:
     def create(
         session: Session,
         email: Optional[str] = None,
-        password: str = "password123",
+        password: str = "Password123!",
         full_name: Optional[str] = None,
         is_active: bool = True,
         is_verified: bool = False,

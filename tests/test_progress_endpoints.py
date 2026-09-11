@@ -128,7 +128,7 @@ def client(test_db, monkeypatch):
     app.dependency_overrides.clear()
 
 
-def _make_user(test_db, email: str, password: str = "password123") -> User:
+def _make_user(test_db, email: str, password: str = "Password123!") -> User:
     """Helper: create a user directly via the test session."""
     session = test_db()
     try:

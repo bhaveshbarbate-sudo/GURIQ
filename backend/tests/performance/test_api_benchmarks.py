@@ -89,7 +89,7 @@ def perf_user():
         session.query(User).delete()
         session.commit()
 
-        user = User(email="perf@test.com", password_hash=hash_password("password123"))
+        user = User(email="perf@test.com", password_hash=hash_password("Password123!"))
         session.add(user)
         session.commit()
         session.refresh(user)

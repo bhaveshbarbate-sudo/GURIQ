@@ -140,7 +140,7 @@ def signup_headers(client, test_db):
     """
     counter = [0]
 
-    def _signup(email=None, password="password123", full_name=None):
+    def _signup(email=None, password="Password123!", full_name=None):
         if email is None:
             counter[0] += 1
             email = f"onboarduser{counter[0]}@test.com"

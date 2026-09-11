@@ -15,7 +15,7 @@ def test_onboarding_then_roadmap(client: TestClient):
     signup_resp = client.post(
         "/api/v1/auth/signup",
         json={"email": test_email,
-              "password": "password123",
+              "password": "Password123!",
               "full_name": "Onboard Test User"},
     )
     assert signup_resp.status_code == 201

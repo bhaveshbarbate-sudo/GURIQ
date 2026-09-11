@@ -22,7 +22,7 @@ from app.database.session import SessionLocal as OriginalSessionLocal
 def create_test_user(
     session: sessionmaker,
     email: str = "test@example.com",
-    password: str = "password123",
+    password: str = "Password123!",
     full_name: str = "Test User",
     is_active: bool = True,
 ) -> User:
@@ -84,7 +84,7 @@ def isolated_test_client() -> TestClient:
     # Create test user
     user = User(
         email="test@isolated.com",
-        password_hash=hash_password("password123"),
+        password_hash=hash_password("Password123!"),
     )
     session.add(user)
     session.commit()

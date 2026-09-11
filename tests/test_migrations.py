@@ -157,11 +157,11 @@ def test_constraints_enforced(temp_db):
         from app.core.security import hash_password
 
         # Test unique email constraint
-        user1 = User(email="test1@test.com", password_hash=hash_password("password"))
+        user1 = User(email="test1@test.com", password_hash=hash_password("Pass123!@#"))
         session.add(user1)
         session.commit()
 
-        user2 = User(email="test1@test.com", password_hash=hash_password("password"))  # Same email
+        user2 = User(email="test1@test.com", password_hash=hash_password("Pass123!@#"))  # Same email
         session.add(user2)
 
         with pytest.raises(IntegrityError):
@@ -200,7 +200,7 @@ def test_cross_database_compatibility(temp_db):
         from app.core.security import hash_password
 
         # Create a user
-        user = User(email="compat@test.com", password_hash=hash_password("password"))
+        user = User(email="compat@test.com", password_hash=hash_password("Pass123!@#"))
         session.add(user)
         session.commit()
 
@@ -322,7 +322,7 @@ def test_data_integrity_via_foreign_keys(temp_db):
         from app.core.security import hash_password
 
         # Create user and roadmap
-        user = User(email="integrity@test.com", password_hash=hash_password("password"))
+        user = User(email="integrity@test.com", password_hash=hash_password("Pass123!@#"))
         session.add(user)
         session.commit()
 

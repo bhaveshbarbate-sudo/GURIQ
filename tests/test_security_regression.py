@@ -177,7 +177,7 @@ class TestAuthenticationSecurity:
         """Password should never be in response data."""
         r = client.post(
             "/api/v1/auth/signup",
-            json={"email": "noleak@test.com", "password": "secret123"},
+            json={"email": "noleak@test.com", "password": "Secret123!@#"},
         )
         assert r.status_code == 201
         body = r.text.lower()
@@ -186,10 +186,10 @@ class TestAuthenticationSecurity:
 
     def test_invalid_login_returns_401(self, client, test_user_factory):
         """Login with wrong password should return 401."""
-        test_user_factory("wrong@test.com", "correctpassword")
+        test_user_factory("wrong@test.com", "CorrectPassword1!")
         r = client.post(
             "/api/v1/auth/login",
-            json={"email": "wrong@test.com", "password": "wrongpassword"},
+            json={"email": "wrong@test.com", "password": "WrongPassword1!"},
         )
         assert r.status_code == 401
 
@@ -197,7 +197,7 @@ class TestAuthenticationSecurity:
         """Login with non-existent email should return 401."""
         r = client.post(
             "/api/v1/auth/login",
-            json={"email": "nonexistent@test.com", "password": "password123"},
+            json={"email": "nonexistent@test.com", "password": "Password123!"},
         )
         assert r.status_code == 401
 
@@ -208,7 +208,7 @@ class TestRefreshTokenSecurity:
     def test_refresh_token_works(self, client, test_user_factory):
         """Valid refresh token should issue new access token."""
         test_user_factory("refresh@test.com")
-        r = client.post("/api/v1/auth/login", json={"email": "refresh@test.com", "password": "password123"})
+        r = client.post("/api/v1/auth/login", json={"email": "refresh@test.com", "password": "Password123!"})
         assert r.status_code == 200
         assert "refresh_token" in r.cookies
 
@@ -219,7 +219,7 @@ class TestRefreshTokenSecurity:
     def test_refresh_token_rotated_after_use(self, client, test_user_factory):
         """Refresh token should be rotated (new value) after use."""
         test_user_factory("rotate@test.com")
-        r = client.post("/api/v1/auth/login", json={"email": "rotate@test.com", "password": "password123"})
+        r = client.post("/api/v1/auth/login", json={"email": "rotate@test.com", "password": "Password123!"})
         old_cookie = r.cookies.get("refresh_token")
         assert old_cookie is not None
 
@@ -231,7 +231,7 @@ class TestRefreshTokenSecurity:
     def test_old_refresh_token_rejected_after_rotation(self, client, test_user_factory):
         """Old refresh token should be rejected after rotation."""
         test_user_factory("oldrt@test.com")
-        r = client.post("/api/v1/auth/login", json={"email": "oldrt@test.com", "password": "password123"})
+        r = client.post("/api/v1/auth/login", json={"email": "oldrt@test.com", "password": "Password123!"})
         old_cookie = r.cookies.get("refresh_token")
 
         # First refresh rotates the token
@@ -281,7 +281,7 @@ class TestRefreshTokenSecurity:
     def test_logout_invalidates_session(self, client, test_user_factory):
         """After logout, refresh should fail."""
         test_user_factory("logout@test.com")
-        client.post("/api/v1/auth/login", json={"email": "logout@test.com", "password": "password123"})
+        client.post("/api/v1/auth/login", json={"email": "logout@test.com", "password": "Password123!"})
 
         r = client.post("/api/v1/auth/logout")
         assert r.status_code == 200
@@ -292,7 +292,7 @@ class TestRefreshTokenSecurity:
     def test_refresh_cookie_httponly(self, client, test_user_factory):
         """Refresh token cookie should be HttpOnly."""
         test_user_factory("httponly@test.com")
-        r = client.post("/api/v1/auth/login", json={"email": "httponly@test.com", "password": "password123"})
+        r = client.post("/api/v1/auth/login", json={"email": "httponly@test.com", "password": "Password123!"})
         assert r.status_code == 200
         set_cookie = r.headers.get("set-cookie", "")
         assert "HttpOnly" in set_cookie
@@ -302,7 +302,7 @@ class TestRefreshTokenSecurity:
         test_user_factory("noleak@test.com", "realpassword")
         r = client.post(
             "/api/v1/auth/login",
-            json={"email": "noleak@test.com", "password": "wrongpassword"},
+            json={"email": "noleak@test.com", "password": "WrongPassword1!"},
         )
         assert r.status_code == 401
         body = str(r.json()).lower()
@@ -321,8 +321,8 @@ class TestCrossUserAccessPrevention:
 
         session = test_db()
         try:
-            user1 = User(email=f"u1_{uuid.uuid4().hex[:8]}@test.com", password_hash=hash_password("pass"))
-            user2 = User(email=f"u2_{uuid.uuid4().hex[:8]}@test.com", password_hash=hash_password("pass"))
+            user1 = User(email=f"u1_{uuid.uuid4().hex[:8]}@test.com", password_hash=hash_password("Pass123!@#"))
+            user2 = User(email=f"u2_{uuid.uuid4().hex[:8]}@test.com", password_hash=hash_password("Pass123!@#"))
             session.add_all([user1, user2])
             session.commit()
             # Store email values before closing session
@@ -331,7 +331,7 @@ class TestCrossUserAccessPrevention:
         finally:
             session.close()
 
-        r = client.post("/api/v1/auth/login", json={"email": user1_email, "password": "pass"})
+        r = client.post("/api/v1/auth/login", json={"email": user1_email, "password": "Pass123!@#"})
         token1 = r.json()["access_token"]
 
         r = client.get("/api/v1/users/me", headers={"Authorization": f"Bearer {token1}"})
@@ -347,8 +347,8 @@ class TestCrossUserAccessPrevention:
 
         session = test_db()
         try:
-            user1 = User(email=f"m1_{uuid.uuid4().hex[:8]}@test.com", password_hash=hash_password("pass"))
-            user2 = User(email=f"m2_{uuid.uuid4().hex[:8]}@test.com", password_hash=hash_password("pass"))
+            user1 = User(email=f"m1_{uuid.uuid4().hex[:8]}@test.com", password_hash=hash_password("Pass123!@#"))
+            user2 = User(email=f"m2_{uuid.uuid4().hex[:8]}@test.com", password_hash=hash_password("Pass123!@#"))
             session.add_all([user1, user2])
             session.commit()
             # Extract needed values before closing session
@@ -359,7 +359,7 @@ class TestCrossUserAccessPrevention:
         finally:
             session.close()
 
-        r = client.post("/api/v1/auth/login", json={"email": user1_email, "password": "pass"})
+        r = client.post("/api/v1/auth/login", json={"email": user1_email, "password": "Pass123!@#"})
         token1 = r.json()["access_token"]
 
         # Try to use user2's ID in token (should fail signature)
@@ -403,7 +403,7 @@ class TestInputValidation:
         """Invalid email format should return 422."""
         r = client.post(
             "/api/v1/auth/signup",
-            json={"email": "not-an-email", "password": "password123"},
+            json={"email": "not-an-email", "password": "Password123!"},
         )
         assert r.status_code == 422
 
@@ -420,7 +420,7 @@ class TestInputValidation:
         """SQL injection in email field should be safely handled."""
         r = client.post(
             "/api/v1/auth/login",
-            json={"email": "'; DROP TABLE users; --", "password": "password123"},
+            json={"email": "'; DROP TABLE users; --", "password": "Password123!"},
         )
         # Should fail validation or return 401, not 500
         assert r.status_code in (401, 422)

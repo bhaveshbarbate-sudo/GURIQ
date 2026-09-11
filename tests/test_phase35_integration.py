@@ -53,7 +53,7 @@ def make_user(db_session):
     def _make(email: str = "integration-test@example.com") -> User:
         user = User(
             email=email,
-            password_hash=hash_password("password123"),
+            password_hash=hash_password("Password123!"),
         )
         db_session.add(user)
         db_session.commit()
