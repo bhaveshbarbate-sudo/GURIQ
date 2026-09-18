@@ -42,6 +42,11 @@ class Settings:
             "*.guriq-frontend-*.vercel.app"
         ]
 
+        # Explicit production Vercel deployment URL (current production build).
+        # Kept as an exact origin so the production slug is always allowed
+        # even if the wildcard regex is narrowed in the future.
+        self.CORS_ORIGINS.append("https://guriq-frontend-4nzknlxwn-guriq.vercel.app")
+
         # AI / Nova configuration. Provider keys (OPENAI_API_KEY, etc.)
         # are read directly by LiteLLM from the environment and are NOT
         # stored on the Settings object.
