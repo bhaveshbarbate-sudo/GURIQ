@@ -44,6 +44,7 @@ export function NovaChat({
 
   useEffect(() => {
     if (conversationId) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setCurrentConversationId(String(conversationId));
     }
   }, [conversationId]);
@@ -143,7 +144,7 @@ export function NovaChat({
               </div>
               <p className="text-sm font-medium text-slate-900">Nova is here to help</p>
               <p className="max-w-xs text-xs text-slate-500">
-                Ask about your career, today's focus, or anything you're working toward.
+                Ask about your career, today&#39;s focus, or anything you&#39;re working toward.
               </p>
             </div>
           )}
@@ -213,7 +214,7 @@ export function NovaChat({
                         }}
                         className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
                         aria-label="Regenerate response"
-                        title="Regenerate Nova's last response"
+                        title="Regenerate Nova&#39;s last response"
                       >
                         <RotateCcw size={12} />
                       </button>

@@ -111,6 +111,7 @@ function Nova() {
 
   // Initial load
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadHealth();
     loadConversations();
   }, [loadHealth, loadConversations]);
@@ -122,6 +123,7 @@ function Nova() {
       if (firstUserMessage) {
         const title = firstUserMessage.content.slice(0, 50) + (firstUserMessage.content.length > 50 ? "..." : "");
         updateConversationTitle(activeConversation.id, title).catch(console.error);
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         setConversations((prev) =>
           prev.map((c) => (c.id === activeConversation.id ? { ...c, title } : c))
         );

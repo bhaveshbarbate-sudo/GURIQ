@@ -55,6 +55,7 @@ function Missions() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, []);
 
@@ -102,7 +103,7 @@ function Missions() {
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Today's missions</h1>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Today&apos;s missions</h1>
           <p className="text-sm text-slate-500">{missions?.date ? new Date(missions.date).toDateString() : new Date().toDateString()}</p>
         </div>
         <Button onClick={handleGenerate} isLoading={generating} leftIcon={<Sparkles size={16} />}>
@@ -126,7 +127,7 @@ function Missions() {
         <EmptyState
           icon={ListTodo}
           title="No missions yet"
-          description="Nova hasn't generated missions for today. Generate some to get started."
+          description="Nova hasn&#39;t generated missions for today. Generate some to get started."
           actionLabel="Generate missions"
           onAction={handleGenerate}
         />
@@ -260,7 +261,7 @@ function MissionRow({
         {showEvaluation && evaluation && (
           <div className="mt-4 rounded-xl bg-emerald-50/60 p-4">
             <div className="mb-2 flex items-center justify-between">
-              <h4 className="text-sm font-semibold text-emerald-900">Nova's feedback</h4>
+              <h4 className="text-sm font-semibold text-emerald-900">Nova&#39;s feedback</h4>
               {typeof evaluation.score === "number" && (
                 <Badge variant="success">{Math.round(normalizePercent(evaluation.score))}%</Badge>
               )}

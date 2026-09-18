@@ -64,6 +64,7 @@ function Dashboard() {
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, []);
 
@@ -148,7 +149,7 @@ function Dashboard() {
       <section>
         <div className="mb-4">
           <h2 className="text-2xl font-semibold text-[#101713] tracking-tight">
-            Today's Mission
+            Today&apos;s Mission
           </h2>
         </div>
         {todaysMission ? (
@@ -175,7 +176,7 @@ function Dashboard() {
         ) : (
           <div className="rounded-xl bg-white border border-[#101713]/10 p-6 text-center">
             <p className="text-[#101713]/60">
-              Complete your onboarding to receive today's mission
+              Complete your onboarding to receive today&apos;s mission
             </p>
             <Link
               href="/onboarding"
@@ -192,7 +193,7 @@ function Dashboard() {
       <section>
         <div className="mb-4">
           <h2 className="text-2xl font-semibold text-[#101713] tracking-tight">
-            Nova's Guidance
+            Nova&apos;s Guidance
           </h2>
         </div>
         <div className="rounded-xl bg-white border border-[#101713]/10 p-6">

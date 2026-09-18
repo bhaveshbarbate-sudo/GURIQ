@@ -31,7 +31,7 @@ export function MissionFocusCard({ missions, onViewAll }: MissionFocusCardProps)
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald-50/20 text-emerald-600 backdrop-blur-sm">
               <ListTodo size={18} />
             </div>
-            <h2 className="text-lg font-semibold text-slate-900">Today's Missions</h2>
+            <h2 className="text-lg font-semibold text-slate-900">Today&apos;s Missions</h2>
           </div>
           {onViewAll && (
             <button
@@ -93,7 +93,7 @@ export function MissionFocusCard({ missions, onViewAll }: MissionFocusCardProps)
           {missions.length === 0 && (
             <div className="text-center py-8">
               <p className="text-sm text-slate-500">
-                No missions yet. Nova will generate today's missions once your roadmap is ready.
+                No missions yet. Nova will generate today&#39;s missions once your roadmap is ready.
               </p>
               <Link
                 href="/missions"
