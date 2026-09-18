@@ -38,7 +38,8 @@ class Settings:
             "https://guriq-frontend.vercel.app",
             "*.guriq-frontend.vercel.app",
             "https://guriq-frontend-git-master-guriq.vercel.app",
-            "*.guriq-frontend-git-master-guriq.vercel.app"
+            "*.guriq-frontend-git-master-guriq.vercel.app",
+            "*.guriq-frontend-*.vercel.app"
         ]
 
         # AI / Nova configuration. Provider keys (OPENAI_API_KEY, etc.)
