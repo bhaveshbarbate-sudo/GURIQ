@@ -289,9 +289,22 @@ if not settings.DEBUG:
 
 register_rate_limit_exception_handler(app)
 
+# Build regex from wildcard patterns in CORS_ORIGINS
+# (Starlette's CORSMiddleware treats literal entries only; wildcards require allow_origin_regex)
+import re as _re
+_cors_origins = settings.CORS_ORIGINS
+_exact_origins = [o for o in _cors_origins if '*' not in o]
+_wildcards = [o for o in _cors_origins if '*' in o]
+_allow_origin_regex = None
+if _wildcards:
+    # Escape literal dots, convert * to .*
+    _regex_parts = [_re.escape(w).replace(r'\*', '.*') for w in _wildcards]
+    _allow_origin_regex = r'^(' + '|'.join(_regex_parts) + r')$'
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ORIGINS,
+    allow_origins=_exact_origins,
+    allow_origin_regex=_allow_origin_regex,
     allow_credentials=True,
     # Restrict to methods actually used by the API
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
