@@ -8,6 +8,7 @@ import {
   logout,
   refreshAccessToken,
   removeToken,
+  restoreToken,
   setToken,
   signup,
 } from "./api";
@@ -28,9 +29,7 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 async function fetchMe(): Promise<UserResponse | null> {
   // If we don't have an access token, attempt to restore the session
-  // using the HttpOnly refresh cookie before giving up. This keeps the
-  // user authenticated across page reloads and new serverless
-  // invocations.
+  // using the sessionStorage token or HttpOnly refresh cookie before giving up.
   if (!hasToken()) {
     try {
       const refreshedToken = await refreshAccessToken();
@@ -71,6 +70,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applyAuthResult]);
 
   useEffect(() => {
+    // Restore token from sessionStorage on initialization
+    restoreToken();
+
     let cancelled = false;
     fetchMe().then((me) => {
       if (!cancelled) {

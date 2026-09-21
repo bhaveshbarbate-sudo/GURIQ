@@ -39,8 +39,9 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-// Access token is stored in-memory only (never in localStorage).
-// Refresh token is stored in an HttpOnly cookie by the backend.
+// Access token is stored in-memory AND in sessionStorage for persistence across navigation
+const TOKEN_STORAGE_KEY = "guriq_access_token";
+
 let accessToken: string | null = null;
 
 /**
@@ -60,32 +61,57 @@ export function hasToken(): boolean {
 }
 
 /**
- * Set the access token in memory.
+ * Set the access token in memory and persist to sessionStorage.
  * @param token The access token to store, or null to clear.
  */
 export function setToken(token: string | null): void {
   accessToken = token;
+  if (token) {
+    try {
+      sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+    } catch {
+      // sessionStorage might not be available
+    }
+  } else {
+    try {
+      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  }
 }
 
 /**
- * Remove the access token from memory.
+ * Restore the access token from sessionStorage (called on initialization).
+ */
+export function restoreToken(): void {
+  try {
+    const stored = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    if (stored) {
+      accessToken = stored;
+    }
+  } catch {
+    // sessionStorage might not be available
+  }
+}
+
+/**
+ * Remove the access token from memory and sessionStorage.
  */
 export function removeToken(): void {
   accessToken = null;
+  try {
+    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
 }
 
 export async function refreshAccessToken(): Promise<string | null> {
-  /**
-   * Attempt to refresh the access token using the refresh cookie.
-   * The refresh token is sent automatically by the browser via the
-   * HttpOnly cookie. On success, the backend returns a new access token
-   * (and sets a new refresh cookie). On failure, we clear the access
-   * token and throw.
-   */
   try {
     const response = await fetch(`${API_URL}/api/v1/auth/refresh`, {
       method: "POST",
-      credentials: "include", // Important: allows browser to send HttpOnly cookie
+      credentials: "include",
     });
 
     if (!response.ok) {
@@ -119,8 +145,6 @@ async function request<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
-  // Include credentials so the browser sends the HttpOnly refresh cookie
-  // when needed (e.g., for the refresh endpoint)
   const response = await fetch(url, {
     ...options,
     credentials: "include",
@@ -129,10 +153,8 @@ async function request<T>(
 
   // Handle 401: try to refresh the token once
   if (response.status === 401 && token) {
-    // Attempt a single refresh
     const newToken = await refreshAccessToken();
     if (newToken) {
-      // Retry the original request once with the new token
       headers.Authorization = `Bearer ${newToken}`;
       const retryResponse = await fetch(url, {
         ...options,
@@ -141,11 +163,9 @@ async function request<T>(
       });
       return _handleResponse<T>(retryResponse);
     }
-    // Refresh failed: clear auth state
     removeToken();
     window.dispatchEvent(new Event("guriq:unauthorized"));
   } else if (response.status === 401) {
-    // No token was present to begin with — let public pages work
     removeToken();
   }
 
