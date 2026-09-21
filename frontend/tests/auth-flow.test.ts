@@ -1,6 +1,6 @@
 import { test, expect, Page } from '@playwright/test';
 
-const BASE_URL = 'https://frontend-3a9amx788-guriq.vercel.app';
+const BASE_URL = 'https://guriq-frontend.vercel.app';
 
 async function waitForNetworkIdle(page: Page, timeout = 5000) {
   await page.waitForLoadState('networkidle', { timeout });
