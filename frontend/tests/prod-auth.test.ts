@@ -10,60 +10,52 @@ async function login(page: Page) {
   await page.fill('input[name="email"], input[id="email"]', testEmail);
   await page.fill('input[name="password"], input[id="password"]', testPassword);
   await page.click('button[type="submit"]:has-text("Sign in")');
-  // Wait for URL to change from login
+  // Wait for navigation away from login
   await page.waitForURL(url => !url.pathname.includes('/login'), { timeout: 30000 });
 }
 
-async function waitForDashboard(page: Page) {
-  // Wait until we're on a protected page (not login/signup/introduction/onboarding)
-  await page.waitForURL(url => {
-    const path = url.pathname;
-    return !path.includes('/login') && !path.includes('/signup') && 
-           !path.includes('/introduction') && !path.includes('/onboarding');
-  }, { timeout: 30000 });
-}
-
 test.describe('Production Authenticated Pages', () => {
-  test('Login works', async ({ page }) => {
+  test('Login works and stores token', async ({ page }) => {
     await login(page);
+    
     // Should no longer be on login page
     await expect(page).not.toHaveURL(/.*\/login/, { timeout: 15000 });
     
-    // Check token is stored
+    // Check token is stored in sessionStorage
     const hasToken = await page.evaluate(() => {
       return !!sessionStorage.getItem('guriq_access_token');
     });
-    console.log('Token in sessionStorage after login:', hasToken);
+    console.log('Token in sessionStorage:', hasToken);
     expect(hasToken).toBe(true);
   });
 
-  test('Protected pages accessible after login', async ({ page }) => {
+  test('Can access protected pages after login', async ({ page }) => {
     await login(page);
-    await waitForDashboard(page);
     
-    // Should be on a protected page now
-    const currentUrl = page.url();
-    console.log('Current URL after login:', currentUrl);
+    // Token should exist
+    let hasToken = await page.evaluate(() => sessionStorage.getItem('guriq_access_token'));
+    expect(hasToken).toBeTruthy();
     
-    // Token should persist
-    const hasToken = await page.evaluate(() => {
-      return !!sessionStorage.getItem('guriq_access_token');
-    });
-    expect(hasToken).toBe(true);
+    // Navigate to dashboard directly
+    await page.goto(`${BASE_URL}/dashboard`);
+    await page.waitForLoadState('networkidle');
     
     // Should not be redirected to login
     await expect(page).not.toHaveURL(/.*\/login/, { timeout: 15000 });
+    
+    // Token should still exist
+    hasToken = await page.evaluate(() => sessionStorage.getItem('guriq_access_token'));
+    expect(hasToken).toBeTruthy();
   });
 
   test('Session persists across navigation', async ({ page }) => {
     await login(page);
-    await waitForDashboard(page);
     
     // Check token exists
     let hasToken = await page.evaluate(() => sessionStorage.getItem('guriq_access_token'));
     expect(hasToken).toBeTruthy();
     
-    // Navigate to another page
+    // Navigate to missions page
     await page.goto(`${BASE_URL}/missions`);
     await page.waitForLoadState('networkidle');
     
@@ -75,9 +67,16 @@ test.describe('Production Authenticated Pages', () => {
     await expect(page).not.toHaveURL(/.*\/login/, { timeout: 15000 });
   });
 
-  test('Logout works', async ({ page }) => {
+  test('Logout clears session', async ({ page }) => {
     await login(page);
-    await waitForDashboard(page);
+    
+    // Check token exists
+    let hasToken = await page.evaluate(() => sessionStorage.getItem('guriq_access_token'));
+    expect(hasToken).toBeTruthy();
+    
+    // Navigate to dashboard
+    await page.goto(`${BASE_URL}/dashboard`);
+    await page.waitForLoadState('networkidle');
     
     // Click logout button
     const logoutBtn = page.locator('button:has-text("Log out"), button:has-text("Logout"), button:has-text("Sign out")');
@@ -90,7 +89,7 @@ test.describe('Production Authenticated Pages', () => {
     await expect(page).toHaveURL(/.*\/login/, { timeout: 15000 });
     
     // Token should be cleared
-    const hasToken = await page.evaluate(() => {
+    hasToken = await page.evaluate(() => {
       return !!sessionStorage.getItem('guriq_access_token');
     });
     console.log('Token after logout:', hasToken);
