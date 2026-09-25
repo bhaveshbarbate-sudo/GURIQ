@@ -17,62 +17,84 @@ import sys
 if backend_path not in sys.path:
     sys.path.insert(0, backend_path)
 
+from unittest.mock import Mock, patch
+
 
 def test_set_user_context_with_user_id():
-    """Test setting user context with a valid user_id."""
+    """Test setting user context with a valid user_id on PostgreSQL."""
     from app.database.context import set_user_context
-    from unittest.mock import Mock
 
     mock_session = Mock()
-    set_user_context(mock_session, user_id=123)
-    assert mock_session.execute.called
+    with patch("app.database.context._is_postgresql", return_value=True):
+        set_user_context(mock_session, user_id=123)
+        assert mock_session.execute.called
+
+
+def test_set_user_context_skips_sqlite():
+    """Test that set_user_context skips SQLite databases (no SET LOCAL)."""
+    from app.database.context import set_user_context
+
+    mock_session = Mock()
+    with patch("app.database.context._is_postgresql", return_value=False):
+        set_user_context(mock_session, user_id=123)
+        assert not mock_session.execute.called
 
 
 def test_set_user_context_clears_context():
-    """Test setting user context with None (clear)."""
+    """Test setting user context with None (clear) on PostgreSQL."""
     from app.database.context import set_user_context
-    from unittest.mock import Mock
 
     mock_session = Mock()
-    set_user_context(mock_session, user_id=None)
-    assert mock_session.execute.called
+    with patch("app.database.context._is_postgresql", return_value=True):
+        set_user_context(mock_session, user_id=None)
+        assert mock_session.execute.called
 
 
 def test_get_user_context_valid():
     """Test getting user context when it's valid."""
     from app.database.context import get_user_context
-    from unittest.mock import Mock
 
     mock_session = Mock()
     mock_result = Mock()
     mock_result.fetchone.return_value = (42,)
     mock_session.execute.return_value = mock_result
 
-    user_id = get_user_context(mock_session)
-    assert user_id == 42
+    with patch("app.database.context._is_postgresql", return_value=True):
+        user_id = get_user_context(mock_session)
+        assert user_id == 42
+
+
+def test_get_user_context_skips_sqlite():
+    """Test that get_user_context returns None for SQLite."""
+    from app.database.context import get_user_context
+
+    mock_session = Mock()
+    with patch("app.database.context._is_postgresql", return_value=False):
+        user_id = get_user_context(mock_session)
+        assert user_id is None
 
 
 def test_get_user_context_empty():
     """Test getting user context when it returns empty."""
     from app.database.context import get_user_context
-    from unittest.mock import Mock
 
     mock_session = Mock()
     mock_result = Mock()
     mock_result.fetchone.return_value = ("",)
     mock_session.execute.return_value = mock_result
 
-    user_id = get_user_context(mock_session)
-    assert user_id is None
+    with patch("app.database.context._is_postgresql", return_value=True):
+        user_id = get_user_context(mock_session)
+        assert user_id is None
 
 
 def test_get_user_context_exception():
     """Test getting user context when it raises."""
     from app.database.context import get_user_context
-    from unittest.mock import Mock
 
     mock_session = Mock()
     mock_session.execute.side_effect = Exception("DB error")
 
-    user_id = get_user_context(mock_session)
-    assert user_id is None
+    with patch("app.database.context._is_postgresql", return_value=True):
+        user_id = get_user_context(mock_session)
+        assert user_id is None

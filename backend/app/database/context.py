@@ -11,8 +11,17 @@ pooling leaks. The context is automatically cleared when the transaction ends.
 """
 
 from sqlalchemy.orm import Session
-from sqlalchemy import text
+from sqlalchemy import text, inspect
 from typing import Optional
+
+
+def _is_postgresql(session: Session) -> bool:
+    """Check if the session is connected to a PostgreSQL database."""
+    try:
+        dialect = inspect(session.bind).dialect
+        return dialect.name == 'postgresql'
+    except Exception:
+        return False
 
 
 def set_user_context(session: Session, user_id: Optional[int] = None) -> None:
@@ -27,6 +36,12 @@ def set_user_context(session: Session, user_id: Optional[int] = None) -> None:
         session: SQLAlchemy session to modify
         user_id: The authenticated user's ID, or None to clear context (fail-closed)
     """
+    # Only execute PostgreSQL-specific RLS context setting
+    if not _is_postgresql(session):
+        # SQLite and other dialects don't support SET LOCAL
+        # RLS is not used on these databases, so we skip silently
+        return
+
     if user_id is not None:
         # Set the user ID as a transaction-local variable
         session.execute(text("SET LOCAL app.current_user_id = :user_id"),
@@ -50,6 +65,10 @@ def get_user_context(session: Session) -> Optional[int]:
     Returns:
         The current user ID as int, or None if not set/invalid
     """
+    # Only works on PostgreSQL
+    if not _is_postgresql(session):
+        return None
+
     try:
         result = session.execute(text("SELECT NULLIF(current_setting('app.current_user_id'), '')::int"))
         row = result.fetchone()
