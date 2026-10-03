@@ -32,12 +32,21 @@ def _is_postgresql() -> bool:
 
 
 def upgrade() -> None:
-    """Apply FORCE ROW LEVEL SECURITY and ensure complete policy coverage."""
+    """Apply FORCE ROW LEVEL SECURITY to all user-scoped tables.
 
-    if not _is_postgresql():
+    This migration is designed to be idempotent and safe to run against
+    an already-populated database that already has RLS policies from
+    migration 9d8c7f1a2b3e. It only adds policies for NEW tables
+    (onboarding_states, token_usage) that were not covered by the
+    original RLS migration, and applies FORCE ROW LEVEL SECURITY
+    (which is idempotent) to all tables.
+    """
+    context = op.get_context()
+    if context.dialect.name != 'postgresql':
         return
 
     # 1. Apply FORCE ROW LEVEL SECURITY to all user-scoped tables
+    # This is idempotent - running FORCE RLS on already-forced tables is a no-op
     for table in [
         'users', 'profiles', 'memory_nodes', 'memory_edges', 'memory_overlays',
         'refresh_tokens', 'missions', 'mission_attempts', 'reflections',
@@ -47,8 +56,14 @@ def upgrade() -> None:
     ]:
         op.execute(f'ALTER TABLE {table} FORCE ROW LEVEL SECURITY')
 
-    # 2. Create policies for NEW tables only (onboarding_states, token_usage)
-    # Existing tables already have policies from migration 9d8c7f1a2b3e
+    # 2. Only add policies for NEW tables that were NOT covered by the
+    # original RLS migration (9d8c7f1a2b3e). The original migration covered:
+    # users, profiles, memory_nodes, memory_edges, memory_overlays,
+    # refresh_tokens, missions, mission_attempts, reflections,
+    # conversations, messages, ai_evaluations, roadmaps, roadmap_phases,
+    # user_stats, user_progress, user_achievements, weekly_reviews
+    #
+    # Tables MISSING from original RLS: onboarding_states, token_usage
     for table in ['onboarding_states', 'token_usage']:
         op.execute(f'DROP POLICY IF EXISTS rls_{table}_user_isolation ON {table}')
         op.execute(f'DROP POLICY IF EXISTS rls_{table}_service_bypass ON {table}')
@@ -67,8 +82,7 @@ def upgrade() -> None:
             WITH CHECK (current_setting('app.current_user_id', true) = '')
         ''')
 
-    # 3. Apply FORCE ROW LEVEL SECURITY to all user-scoped tables
-    # (This is idempotent - FORCE RLS on already-forced tables is a no-op)
+    # 3. Apply FORCE ROW LEVEL SECURITY to all tables (idempotent)
     for table in [
         'users', 'profiles', 'memory_nodes', 'memory_edges', 'memory_overlays',
         'refresh_tokens', 'missions', 'mission_attempts', 'reflections',
@@ -85,8 +99,7 @@ def _is_postgresql() -> bool:
 
 
 def downgrade() -> None:
-    """Remove FORCE ROW LEVEL SECURITY and all policies for new tables only."""
-
+    """Remove FORCE ROW LEVEL SECURITY and policies for new tables only."""
     context = op.get_context()
     if context.dialect.name != 'postgresql':
         return
