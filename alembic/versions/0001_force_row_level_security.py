@@ -34,34 +34,6 @@ def _is_postgresql() -> bool:
 def upgrade() -> None:
     """Apply FORCE ROW LEVEL SECURITY and ensure complete policy coverage."""
 
-    user_tables = [
-        'users',
-        'profiles',
-        'memory_nodes',
-        'memory_edges',
-        'memory_overlays',
-        'refresh_tokens',
-        'missions',
-        'mission_attempts',
-        'reflections',
-        'conversations',
-        'messages',
-        'ai_evaluations',
-        'roadmaps',
-        'roadmap_phases',
-        'user_stats',
-        'user_progress',
-        'user_achievements',
-        'weekly_reviews',
-        'onboarding_states',
-        'token_usage',
-    ]
-
-    join_based_tables = {
-        'messages': ('conversations', 'conversation_id', 'user_id'),
-        'roadmap_phases': ('roadmaps', 'roadmap_id', 'user_id'),
-    }
-
     if not _is_postgresql():
         return
 
@@ -75,25 +47,12 @@ def upgrade() -> None:
     ]:
         op.execute(f'ALTER TABLE {table} FORCE ROW LEVEL SECURITY')
 
-    # 2. Drop existing policies first
-    for table in [
-        'users', 'profiles', 'memory_nodes', 'memory_edges', 'memory_overlays',
-        'refresh_tokens', 'missions', 'mission_attempts', 'reflections',
-        'conversations', 'messages', 'ai_evaluations', 'roadmaps',
-        'roadmap_phases', 'user_stats', 'user_progress', 'user_achievements',
-        'weekly_reviews', 'onboarding_states', 'token_usage'
-    ]:
+    # 2. Create policies for NEW tables only (onboarding_states, token_usage)
+    # Existing tables already have policies from migration 9d8c7f1a2b3e
+    for table in ['onboarding_states', 'token_usage']:
         op.execute(f'DROP POLICY IF EXISTS rls_{table}_user_isolation ON {table}')
         op.execute(f'DROP POLICY IF EXISTS rls_{table}_service_bypass ON {table}')
 
-    # 3. Create user isolation policies for standard tables
-    for table in [
-        'profiles', 'memory_nodes', 'memory_edges', 'memory_overlays',
-        'refresh_tokens', 'missions', 'mission_attempts', 'reflections',
-        'conversations', 'ai_evaluations', 'roadmaps',
-        'user_stats', 'user_progress', 'user_achievements',
-        'weekly_reviews', 'onboarding_states', 'token_usage'
-    ]:
         op.execute(f'''
             CREATE POLICY rls_{table}_user_isolation ON {table}
             FOR ALL
@@ -101,61 +60,6 @@ def upgrade() -> None:
             WITH CHECK (user_id::int = current_setting('app.current_user_id', true)::int)
         ''')
 
-    # users table - self-referential
-    op.execute('''
-        CREATE POLICY rls_users_user_isolation ON users
-        FOR ALL
-        USING (id::int = current_setting('app.current_user_id', true)::int)
-        WITH CHECK (id::int = current_setting('app.current_user_id', true)::int)
-    ''')
-
-    # Join-based isolation policies
-    op.execute('''
-        CREATE POLICY rls_messages_user_isolation ON messages
-        FOR ALL
-        USING (
-            EXISTS (
-                SELECT 1 FROM conversations
-                WHERE conversations.id = messages.conversation_id
-                  AND conversations.user_id::int = current_setting('app.current_user_id', true)::int
-            )
-        )
-        WITH CHECK (
-            EXISTS (
-                SELECT 1 FROM conversations
-                WHERE conversations.id = messages.conversation_id
-                  AND conversations.user_id::int = current_setting('app.current_user_id', true)::int
-            )
-        )
-    ''')
-
-    op.execute('''
-        CREATE POLICY rls_roadmap_phases_user_isolation ON roadmap_phases
-        FOR ALL
-        USING (
-            EXISTS (
-                SELECT 1 FROM roadmaps
-                WHERE roadmaps.id = roadmap_phases.roadmap_id
-                  AND roadmaps.user_id::int = current_setting('app.current_user_id', true)::int
-            )
-        )
-        WITH CHECK (
-            EXISTS (
-                SELECT 1 FROM roadmaps
-                WHERE roadmaps.id = roadmap_phases.roadmap_id
-                  AND roadmaps.user_id::int = current_setting('app.current_user_id', true)::int
-            )
-        )
-    ''')
-
-    # Service bypass policies
-    for table in [
-        'users', 'profiles', 'memory_nodes', 'memory_edges', 'memory_overlays',
-        'refresh_tokens', 'missions', 'mission_attempts', 'reflections',
-        'conversations', 'messages', 'ai_evaluations', 'roadmaps',
-        'roadmap_phases', 'user_stats', 'user_progress', 'user_achievements',
-        'weekly_reviews', 'onboarding_states', 'token_usage'
-    ]:
         op.execute(f'''
             CREATE POLICY rls_{table}_service_bypass ON {table}
             FOR ALL
@@ -163,7 +67,8 @@ def upgrade() -> None:
             WITH CHECK (current_setting('app.current_user_id', true) = '')
         ''')
 
-    # Apply FORCE ROW LEVEL SECURITY to all tables
+    # 3. Apply FORCE ROW LEVEL SECURITY to all user-scoped tables
+    # (This is idempotent - FORCE RLS on already-forced tables is a no-op)
     for table in [
         'users', 'profiles', 'memory_nodes', 'memory_edges', 'memory_overlays',
         'refresh_tokens', 'missions', 'mission_attempts', 'reflections',
@@ -180,34 +85,15 @@ def _is_postgresql() -> bool:
 
 
 def downgrade() -> None:
-    user_tables = [
-        'users', 'profiles', 'memory_nodes', 'memory_edges', 'memory_overlays',
-        'refresh_tokens', 'missions', 'mission_attempts', 'reflections',
-        'conversations', 'messages', 'ai_evaluations', 'roadmaps',
-        'roadmap_phases', 'user_stats', 'user_progress', 'user_achievements',
-        'weekly_reviews', 'onboarding_states', 'token_usage'
-    ]
+    """Remove FORCE ROW LEVEL SECURITY and all policies for new tables only."""
 
     context = op.get_context()
     if context.dialect.name != 'postgresql':
         return
 
-    for table in [
-        'users', 'profiles', 'memory_nodes', 'memory_edges', 'memory_overlays',
-        'refresh_tokens', 'missions', 'mission_attempts', 'reflections',
-        'conversations', 'messages', 'ai_evaluations', 'roadmaps',
-        'roadmap_phases', 'user_stats', 'user_progress', 'user_achievements',
-        'weekly_reviews', 'onboarding_states', 'token_usage'
-    ]:
+    # Only remove policies for the tables this migration added
+    for table in ['onboarding_states', 'token_usage']:
         op.execute(f'DROP POLICY IF EXISTS rls_{table}_user_isolation ON {table}')
         op.execute(f'DROP POLICY IF EXISTS rls_{table}_service_bypass ON {table}')
-
-    for table in [
-        'users', 'profiles', 'memory_nodes', 'memory_edges', 'memory_overlays',
-        'refresh_tokens', 'missions', 'mission_attempts', 'reflections',
-        'conversations', 'messages', 'ai_evaluations', 'roadmaps',
-        'roadmap_phases', 'user_stats', 'user_progress', 'user_achievements',
-        'weekly_reviews', 'onboarding_states', 'token_usage'
-    ]:
         op.execute(f'ALTER TABLE {table} NO FORCE ROW LEVEL SECURITY')
         op.execute(f'ALTER TABLE {table} DISABLE ROW LEVEL SECURITY')
