@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test';
 
-const BASE_URL = 'https://frontend-l8kzfzgmt-guriq.vercel.app';
+// P0.6: was `frontend-l8kzfzgmt-guriq.vercel.app`, an obsolete per-deployment
+// slug that now returns HTTP 410 Gone. Uses the canonical project alias.
+const BASE_URL = process.env.PLAYWRIGHT_BASE_URL || 'https://guriq-frontend.vercel.app';
 const API_URL = 'https://guriq-backend-fixed.onrender.com';
 const testEmail = 'testuser+prod123@gmail.com';
 const testPassword = 'TestPass123!';

@@ -34,6 +34,7 @@ from app.modules.ai.context import load_user_context
 from app.modules.ai import extraction
 from app.modules.ai.persistence import (
     append_message,
+    get_conversation,
     get_conversation_messages,
     get_or_create_conversation,
 )

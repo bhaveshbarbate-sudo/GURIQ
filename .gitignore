@@ -1,17 +1,26 @@
 # Environment / secrets
-# Ignore actual env files but keep .env.example files tracked
+# Ignore real env files and any locally-dumped credential bundles, but keep
+# *.env.example templates tracked.
+#
+# Ordering matters: the last matching rule wins in .gitignore, so the
+# negations must come after every pattern they revive. A bare trailing
+# ".env*" used to sit at the end of this file and silently override the
+# negations below, leaving them dead (P0.2).
 .env
-.env.local
-.env.production
-.env.development
+.env.*
+*.env
+*.env.*
+*.env.local
+.envrc
 backend/.env
-backend/.env.local
+backend/.env.*
 frontend/.env
-frontend/.env.local
-# Allow .env.example files to be tracked
-!backend/.env.example
-!frontend/.env.example
-!/.env.example
+frontend/.env.*
+# Locally-dumped credential bundles written by CLI tooling (e.g. `vercel
+# env pull`). These contain live tokens and must never be committed.
+vercel_env.txt
+# Allow *.env.example files to be tracked (must stay last in this block).
+!*.env.example
 
 # Python
 __pycache__/
@@ -53,4 +62,3 @@ frontend_backup/
 # Graphify generated knowledge graph
 graphify-out/
 .vercel
-.env*

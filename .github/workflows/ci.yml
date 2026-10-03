@@ -1,88 +1,54 @@
 name: CI/CD Pipeline
 
 on:
+  # P0.6: this workflow previously triggered only on `main` / `develop`.
+  # All development happens on `master` (the Render services and Vercel are
+  # both configured against master), so CI never ran on the real branch.
   push:
-    branches: [ main, develop ]
+    branches: [ master, main, develop ]
   pull_request:
-    branches: [ main, develop ]
+    branches: [ master, main, develop ]
 
 jobs:
   test:
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:15
-        env:
-          POSTGRES_DB: guriq_test
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-      redis:
-        image: redis:7-alpine
-        ports:
-          - 6379:6379
-        options: >-
-          --health-cmd redis-cli ping
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
 
     env:
-      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/guriq_test
       AI_PROVIDER: mock
-      DEBUG: true
-      RATE_LIMIT_ENABLED: false
+      DEBUG: "true"
+      RATE_LIMIT_ENABLED: "false"
+      PYTHONPATH: ${{ github.workspace }}/backend
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: '3.12'
 
-      - name: Install Python dependencies
+      # P0.6: this now also installs the application dependencies
+      # (-r requirements.txt), which it previously did not -- so the test
+      # step can actually `import app.main`.
+      - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
           pip install -r backend/requirements-test.txt
 
-      - name: Install frontend dependencies
-        working-directory: frontend
-        run: |
-          npm install
-
-      - name: Run unit tests
-        env:
-          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/guriq_test
-          AI_PROVIDER: mock
-          DEBUG: true
-          RATE_LIMIT_ENABLED: false
+      - name: Run backend tests
         run: |
           pytest tests/ -v --tb=short -m "not performance"
 
-      - name: Run security scan
-        run: |
-          echo "Running security scan..."
-          # Placeholder for security scan command
-          # In a real implementation, this would call a security scanning tool
-          # For now, we'll just echo to indicate it runs
-          echo "Security scan completed (mock)"
-
-      - name: Run lint check
+      # P0.6: replaces a step that ran `echo "Security scan completed
+      # (mock)"` -- which asserted a security posture it never checked.
+      # `E9` catches syntax errors and undefined names: the exact defect
+      # class of the P0.5 regenerate NameError, which no existing check
+      # would have caught. It passes on the current tree.
+      - name: Lint for undefined names and syntax errors (ruff E9)
         working-directory: backend
         run: |
-          echo "Running lint check..."
-          # Placeholder for lint command
-          echo "Lint check completed (mock)"
-        env:
-          PYTHONPATH: "${{ github.workspace }}/backend"
+          python -m ruff check app/ --select E9
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -92,7 +58,7 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: |
-          npm install
+          npm ci
 
       - name: Run TypeScript typecheck
         working-directory: frontend
@@ -103,19 +69,3 @@ jobs:
         working-directory: frontend
         run: |
           npm run build
-
-      - name: Upload test results and coverage
-        uses: actions/upload-artifact@v3
-        with:
-          name: test-results
-          path: |
-            backend/coverage.xml
-            backend/test-results.xml
-          retention-days: 7
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v3
-        with:
-          name: frontend-build
-          path: frontend/.next
-          retention-days: 7

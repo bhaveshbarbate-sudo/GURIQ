@@ -16,7 +16,7 @@ services:
       - key: FREELLM_API_KEY
         sync: false
       - key: FREELLM_API_BASE
-        value: https://freellmapi-c1i8.onrender.com/v1
+        value: https://freellmapi-bhavesh.onrender.com/v1
       - key: AUTH_COOKIE_SECURE
         value: "true"
       - key: AI_PROVIDER
@@ -25,29 +25,8 @@ services:
         value: https://guriq-frontend-j47jrgi8h-guriq.vercel.app,https://guriq-frontend-guriq.vercel.app,https://guriq-frontend.vercel.app,*.guriq-frontend.vercel.app,https://guriq-frontend-git-master-guriq.vercel.app,*.guriq-frontend-git-master-guriq.vercel.app
       - key: DEBUG
         value: "false"
-  - type: web
-    name: guriq-backend-fixed
-    env: python
-    plan: free
-    region: oregon
-    rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port ${PORT}
-    healthCheckPath: /api/v1/health
-    envVars:
-      - key: DATABASE_URL
-        sync: false
-      - key: SECRET_KEY
-        sync: false
-      - key: FREELLM_API_KEY
-        sync: false
-      - key: FREELLM_API_BASE
-        value: https://freellmapi-c1i8.onrender.com/v1
-      - key: AUTH_COOKIE_SECURE
-        value: "true"
-      - key: AI_PROVIDER
-        value: freellmapi
-      - key: CORS_ORIGINS
-        value: https://guriq-frontend-j47jrgi8h-guriq.vercel.app,https://guriq-frontend-guriq.vercel.app,https://guriq-frontend.vercel.app,*.guriq-frontend.vercel.app,https://guriq-frontend-git-master-guriq.vercel.app,*.guriq-frontend-git-master-guriq.vercel.app
-      - key: DEBUG
-        value: "false"
+# P0.7: a second, byte-identical service named `guriq-backend-fixed` was
+# declared here. It duplicated the entire backend, doubled free-tier quota
+# consumption, and made it ambiguous which deployment was canonical.
+# `guriq-backend` is the canonical service (it is the one referenced by
+# CORS defaults and by backend/app/config.py), so only it remains.

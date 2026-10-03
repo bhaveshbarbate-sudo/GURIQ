@@ -1,5 +1,13 @@
 # Test dependencies for GURIQ backend
 # Install with: pip install -r requirements-test.txt
+#
+# P0.6: this file previously listed ONLY test tooling. It did not include the
+# application dependencies, so CI installed pytest but not fastapi /
+# sqlalchemy / pgvector -- meaning `import app.main` could never succeed and
+# the test step was broken. The application requirements are now included.
+
+# Application dependencies (required for `import app.*` to work at all).
+-r requirements.txt
 
 # Core testing framework
 pytest>=7.4.0
@@ -8,6 +16,7 @@ pytest>=7.4.0
 pytest-cov>=4.1.0              # Coverage reporting
 pytest-timeout>=2.2.0           # Timeout for tests
 pytest-xdist>=3.5.0            # Parallel test execution
+pytest-env>=1.1.0              # Required by the [pytest] `env` block in pytest.ini
 
 # Benchmarking for performance tests
 pytest-benchmark>=4.0.0

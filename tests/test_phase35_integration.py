@@ -149,9 +149,14 @@ def test_system_level_token_persistence(db_session):
         success=True,
     )
 
-    # Verify persisted with user_id=0 (sentinel for system calls)
+    # Verify persisted with user_id=NULL for system calls (P0.5).
+    # The old code wrote sentinel 0, which violated the FK to users.id.
+    # The correct design: system-level calls store NULL.
     row = db_session.query(TokenUsage).one()
-    assert row.user_id == 0
+    assert row.user_id is None, (
+        "system-level token usage must record user_id=NULL, "
+        "not sentinel 0 (0 violates FK to users.id)"
+    )
     assert row.feature == "system_probe"
     assert row.provider == "freellmapi"
     assert row.success == 1

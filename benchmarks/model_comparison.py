@@ -5,13 +5,17 @@ for GURIQ-specific use cases.
 """
 
 import json
+import os
 import time
 import requests
 from datetime import datetime
 
 # Configuration
-FREELLM_API_KEY = "freellmapi-e984a21ed7ef7a84e8c000b8af6386188d7c7adb62bf8e94"
-FREELLM_BASE_URL = "http://localhost:3001/v1"
+# The API key must be supplied via the environment. It is intentionally NOT
+# hardcoded: this file is tracked in git, so a committed key is a credential
+# exposure incident (see P0.2 in the Phase 0 report).
+FREELLM_API_KEY = os.environ.get("FREELLM_API_KEY", "")
+FREELLM_BASE_URL = os.environ.get("FREELLM_API_BASE", "http://localhost:3001/v1")
 
 # Test cases based on GURIQ evaluation criteria
 TEST_CASES = [

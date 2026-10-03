@@ -12,7 +12,14 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: 'https://frontend-3a9amx788-guriq.vercel.app',
+    // P0.6: this pointed at `frontend-3a9amx788-guriq.vercel.app`, an
+    // obsolete per-deployment slug that now returns HTTP 410 Gone. Tests that
+    // relied on this baseURL could not run against anything. The canonical
+    // production frontend is the project-level alias below.
+    //
+    // Override per-environment with PLAYWRIGHT_BASE_URL, e.g.
+    //   PLAYWRIGHT_BASE_URL=http://localhost:3000 npm run test:e2e
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://guriq-frontend.vercel.app',
     trace: 'on-first-retry',
   },
   projects: [

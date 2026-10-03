@@ -23,22 +23,23 @@ class UserFactory:
         session: Session,
         email: Optional[str] = None,
         password: str = "Password123!",
-        full_name: Optional[str] = None,
-        is_active: bool = True,
-        is_verified: bool = False,
     ) -> User:
-        """Create a user with deterministic or overridden data."""
+        """Create a user with deterministic or overridden data.
+
+        Note: the ``is_active`` / ``is_verified`` / ``full_name`` parameters
+        were removed in Phase 0. They no longer exist on the ``User`` model
+        (which carries only id, email, password_hash, created_at,
+        updated_at), so passing them raised
+        ``TypeError: 'is_active' is an invalid keyword argument for User``
+        for every caller.
+        """
         if email is None:
             email = f"user_{uuid.uuid4().hex[:8]}@test.com"
 
         user = User(
             email=email,
             password_hash=hash_password(password),
-            is_active=is_active,
-            is_verified=is_verified,
         )
-        if full_name:
-            user.full_name = full_name
 
         session.add(user)
         session.commit()

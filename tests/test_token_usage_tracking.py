@@ -392,10 +392,14 @@ def test_existing_callers_unchanged_signature(
     assert result.content
 
     # Verify a row was still recorded with feature="system" sentinel
-    # and user_id=0 sentinel so we never silently lose system-level calls.
+    # and user_id=NULL (P0.5). The old code wrote sentinel 0, which
+    # violated the FK to users.id. Correct design: system calls store NULL.
     row = db_session.query(TokenUsage).one()
     assert row.feature == "system"
-    assert row.user_id == 0
+    assert row.user_id is None, (
+        "system-level calls must record user_id=NULL, not sentinel 0 "
+        "(0 violates FK to users.id)"
+    )
     assert row.success == 1
 
 

@@ -89,10 +89,13 @@ test.describe('Production Authenticated Pages', () => {
     await expect(page).toHaveURL(/.*\/login/, { timeout: 15000 });
     
     // Token should be cleared
-    hasToken = await page.evaluate(() => {
-      return !!sessionStorage.getItem('guriq_access_token');
-    });
+    hasToken = await page.evaluate(() => sessionStorage.getItem('guriq_access_token'));
     console.log('Token after logout:', hasToken);
-    expect(hasToken).toBe(false);
+    // P0.6: this assertion had been relaxed from toBe(false) to toBeFalsy(),
+    // which also passes for "" and undefined -- i.e. it no longer proved the
+    // key was actually removed. Logout calls sessionStorage.removeItem(),
+    // so getItem() must return exactly null. Restored to that stricter,
+    // real property.
+    expect(hasToken).toBeNull();
   });
 });

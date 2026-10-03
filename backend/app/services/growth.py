@@ -20,7 +20,7 @@ from typing import List, Optional, Tuple
 from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session
 
-from app.modules.missions.models import Mission, MissionAttempt
+from app.modules.missions.models import Mission, MissionAttempt, Reflection
 from app.modules.missions.persistence import (
     get_mission_by_id_for_user,
 )
@@ -307,9 +307,13 @@ def award_xp_for_reflection_submission(
         )
     ).scalar() or 0
     # Plus reflections: each reflection = +5 XP
+    # P0.5: this previously counted MissionAttempt rows across ALL users
+    # (no join, no filter) and multiplied the global total by 5, so every
+    # user received the same reflection XP derived from other people's data.
+    # Reflection carries a direct user_id, so scope by it.
     reflection_count = session.execute(
-        select(func.count(MissionAttempt.id))  # Placeholder
-    ).scalar() or 0  # TODO: implement reflection count
+        select(func.count(Reflection.id)).where(Reflection.user_id == user.id)
+    ).scalar() or 0
 
     new_xp = (completed_attempts_count * 10) + (reflection_count * 5)
 
@@ -352,8 +356,10 @@ def recalc_xp_for_user(
     mission_xp *= 10
 
     # XP from reflections: 5 XP each
+    # P0.5: was an unscoped global count of MissionAttempt rows (see
+    # award_xp_for_reflection_submission). Scoped to this user.
     reflection_xp = session.execute(
-        select(func.count(MissionAttempt.id))  # Placeholder - need proper join
+        select(func.count(Reflection.id)).where(Reflection.user_id == user.id)
     ).scalar() or 0
     reflection_xp *= 5
 
@@ -518,9 +524,15 @@ def _has_completed_mission(session: Session, user: User) -> bool:
 
 
 def _has_submitted_reflection(session: Session, user: User) -> bool:
-    """Check if user has at least one reflection."""
-    # Placeholder - need proper reflection join
-    return False
+    """Check if user has at least one reflection.
+
+    P0.5: previously hardcoded ``return False``, which made the "reflector"
+    achievement permanently unreachable regardless of user behaviour.
+    """
+    count = session.execute(
+        select(func.count(Reflection.id)).where(Reflection.user_id == user.id)
+    ).scalar() or 0
+    return count > 0
 
 
 def _get_current_streak(session: Session, user: User) -> int:
@@ -560,9 +572,15 @@ def _get_growth_score(session: Session, user: User) -> int:
 
 
 def _get_reflection_count(session: Session, user: User) -> int:
-    """Get reflection count."""
-    # Placeholder
-    return 0
+    """Get reflection count.
+
+    P0.5: previously hardcoded ``return 0``, which made the
+    "master_reflector" achievement (10+ reflections) permanently
+    unreachable. Now counted, scoped to this user.
+    """
+    return session.execute(
+        select(func.count(Reflection.id)).where(Reflection.user_id == user.id)
+    ).scalar() or 0
 
 
 def update_achievements_for_user(

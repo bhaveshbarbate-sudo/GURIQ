@@ -337,9 +337,18 @@ def _normalize_model_for_provider(provider: str, model: str) -> str:
 
     Returns:
         The normalized model identifier for LiteLLM.
+
+    Raises:
+        ValueError: If ``model`` is empty.
     """
     provider_lower = provider.lower().strip()
     model_stripped = model.strip()
+
+    if not model_stripped:
+        raise ValueError(
+            f"AI model must be a non-empty string for provider "
+            f"'{provider_lower}'."
+        )
 
     # For Groq, ensure the model is prefixed with "groq/" unless it already is.
     if provider_lower == "groq":
@@ -350,6 +359,23 @@ def _normalize_model_for_provider(provider: str, model: str) -> str:
     # For FreeLLMAPI, do NOT prefix the model name.
     if provider_lower == "freellmapi":
         return model_stripped
+
+    # P0.5: every remaining LiteLLM-native provider expects a "provider/model"
+    # identifier. This function previously fell off the end and implicitly
+    # returned None for all of them, so selecting any provider other than
+    # groq/freellmapi called litellm.completion(model=None).
+    #
+    # Map our provider names onto LiteLLM's expected prefixes where they
+    # differ, then prefix anything still unprefixed.
+    litellm_prefix_map = {
+        "google": "gemini",
+        "azure": "azure",
+    }
+    prefix = litellm_prefix_map.get(provider_lower, provider_lower)
+    if "/" in model_stripped:
+        # Already carries a provider segment (e.g. "openai/gpt-4o-mini").
+        return model_stripped
+    return f"{prefix}/{model_stripped}"
 
 
 def _litellm_complete(
@@ -601,9 +627,12 @@ def _track_token_usage(
     This is intentionally fire-and-forget: any DB error is caught and logged
     so that token tracking never breaks the underlying LLM request.
 
-    If user_id is None (no authenticated context), the record is still
-    persisted with user_id=0 as a sentinel — we never want to silently lose
-    system-level calls (e.g., the AI provider connectivity probe).
+    P0.5: system-level calls (no authenticated user) are recorded with
+    ``user_id = NULL``, not a sentinel ``0``. ``token_usage.user_id`` is a
+    nullable FK to ``users.id``; writing ``0`` violated that foreign key
+    (no user has id 0) and the resulting IntegrityError was swallowed,
+    silently discarding every system-level usage record. NULL is exactly
+    what the nullable column is for.
     """
     try:
         # Lazy imports to avoid circular dependencies at module load time.
@@ -618,9 +647,9 @@ def _track_token_usage(
             output_tokens = usage.get("output_tokens")
             total_tokens = usage.get("total_tokens")
 
-        # user_id is required (FK constraint). Use 0 as a sentinel for
-        # unauthenticated/system calls so we still capture the data.
-        record_user_id = user_id if user_id is not None else 0
+        # NULL (not a sentinel) when there is no authenticated user; the
+        # column is explicitly nullable for exactly this case.
+        record_user_id = user_id
 
         # feature is required (NOT NULL). Use "system" when not supplied.
         record_feature = feature if feature else "system"
@@ -731,14 +760,29 @@ def complete(
             pass
 
     def _attempt_call(conf: ProviderConfig) -> ProviderResult:
-        """Execute a single provider call with the given config."""
+        """Execute a single provider call with the given config.
+
+        P0.3: the mock provider is only ever used when it was *deliberately*
+        selected via ``AI_PROVIDER=mock``. A missing API key for a real
+        provider used to fall through to the mock, which returned fabricated
+        Nova replies (and fabricated roadmap/mission JSON) with HTTP 200 --
+        so a misconfigured production deployment silently served invented data
+        that downstream code then persisted as if it were real.
+
+        Production failure must look like failure: a missing key now raises
+        ProviderConfigError, which is non-retryable and surfaces to the
+        caller as a 503.
+        """
         if conf.provider == "mock":
             return _mock_complete(messages, conf)
         if not _has_provider_key(conf.provider):
-            logger.info(
-                "No API key for provider %s; using mock.", conf.provider
+            raise ProviderConfigError(
+                f"No API key configured for provider '{conf.provider}'. "
+                f"Refusing to fall back to the mock provider: fabricated "
+                f"output must never be returned as a real AI response. "
+                f"Set the relevant API key env var, or set "
+                f"AI_PROVIDER=mock explicitly for local development."
             )
-            return _mock_complete(messages, conf)
         return _litellm_complete(messages, conf)
 
     # Primary attempt

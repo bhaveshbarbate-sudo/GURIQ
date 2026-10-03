@@ -50,7 +50,9 @@ function Dashboard() {
         getProfile().catch(() => null),
         getRoadmap().catch(() => null),
         getTodaysMissions().catch(() => null),
-        getUserProgress().catch(() => null),
+        // P0.5: progress is NOT silently swallowed. If it fails we must show
+        // an honest "unavailable" state rather than invented numbers.
+        getUserProgress(),
       ]);
       setProfile(p);
       setRoadmap(r);
@@ -83,9 +85,14 @@ function Dashboard() {
   const completedMissions =
     missions?.missions.filter((m) => m.is_completed).length ?? 0;
   const totalMissions = missions?.missions.length ?? 0;
-  const growthScore = progress?.growth_score ?? 74;
-  const level = progress?.level ?? 3;
-  const streak = progress?.current_streak ?? 12;
+  // P0.5: these three values were previously `?? 74`, `?? 3`, `?? 12`.
+  // Because the request was swallowed with .catch(() => null), ANY failure
+  // (404, 500, network down) rendered a fabricated "Level 3, 12-day streak"
+  // account that looked entirely real. We now show an explicit em-dash for
+  // "no data" and let the error state above handle genuine failures.
+  const growthScore = progress?.growth_score;
+  const level = progress?.level;
+  const streak = progress?.current_streak;
 
   // Find first incomplete mission for Today's Mission
   const todaysMission = missions?.missions.find((m) => !m.is_completed) ?? null;
@@ -121,7 +128,7 @@ function Dashboard() {
               GROWTH SCORE
             </p>
             <p className="text-6xl font-bold text-[#101713] tracking-tight tabular-nums leading-none">
-              {growthScore}
+              {growthScore ?? "—"}
             </p>
           </div>
           {/* Level */}
@@ -130,7 +137,7 @@ function Dashboard() {
               LEVEL
             </p>
             <p className="text-4xl font-bold text-[#101713] tracking-tight tabular-nums leading-none">
-              {level}
+              {level ?? "—"}
             </p>
           </div>
           {/* Streak */}
@@ -139,7 +146,7 @@ function Dashboard() {
               STREAK
             </p>
             <p className="text-4xl font-bold text-[#101713] tracking-tight tabular-nums leading-none">
-              {streak}
+              {streak ?? "—"}
             </p>
           </div>
         </div>
