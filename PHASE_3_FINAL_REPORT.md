@@ -37,7 +37,7 @@ GURIQ's AI provider layer (`backend/app/modules/ai/providers.py`) implements a r
 
 **Gateway Endpoint**: `http://localhost:3001/v1`  
 **Authentication**: Bearer token required  
-**Verified API Key**: `freellmapi-e984a21ed7ef7a84e8c000b8af6386188d7c7adb62bf8e94` (maps to ANTHROPIC_API_KEY env var)  
+**Verified API Key**: `<REDACTED-SECRET>` (maps to ANTHROPIC_API_KEY env var)  
 **API Compatibility**: OpenAI-compatible endpoints (`/v1/models`, `/v1/messages`)  
 
 **Available Models Sample** (30+ models verified):
@@ -144,7 +144,7 @@ GROQ_API_KEY=your_actual_groq_api_key_here
 # To activate fallback, uncomment and configure when needed:
 # AI_PROVIDER=openai
 # AI_MODEL=glm-4.5-flash
-# OPENAI_API_KEY=freellmapi-e984a21ed7ef7a84e8c000b8af6386188d7c7adb62bf8e94
+# OPENAI_API_KEY=<REDACTED-SECRET>
 # OPENAI_API_BASE=http://localhost:3001/v1  # if supported by LiteLLM
 ```
 

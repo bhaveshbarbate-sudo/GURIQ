@@ -29,6 +29,11 @@ database_url = os.getenv('DATABASE_URL')
 if database_url:
     # Escape % characters for configparser interpolation
     database_url = database_url.replace('%', '%%')
+    # Resolve relative paths against the backend directory, not the current working directory
+    if database_url.startswith('sqlite:///./'):
+        # sqlite:///./guriq.db -> absolute path to backend/guriq.db
+        db_filename = database_url[len('sqlite:///./'):]
+        database_url = f'sqlite:///{os.path.join(backend_dir, db_filename)}'
     config.set_main_option('sqlalchemy.url', database_url)
 
 # add your model's MetaData object here
@@ -43,6 +48,7 @@ from app.modules.onboarding import models as onboarding_models
 from app.modules.evaluations import models as evaluations_models
 from app.modules.ai import models as ai_models
 from app.modules.memory import models as memory_models
+from app.modules.content import models as content_models
 
 target_metadata = Base.metadata
 

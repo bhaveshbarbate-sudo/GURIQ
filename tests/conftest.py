@@ -56,8 +56,13 @@ for _mod in [
     "app.modules.memory.models",
     "app.modules.evaluations.models",
     "app.modules.onboarding.models",
+    "app.modules.content.models",  # Phase 1 content foundation
 ]:
     importlib.import_module(_mod)
+
+# Note: content.models imports tables with PostgreSQL-specific CHECK constraints
+# that cannot be created in SQLite. We'll create these tables manually below.
+# Do NOT import app.modules.content.models here.
 
 from app.main import app
 from app.config import Settings
@@ -69,7 +74,106 @@ from sqlalchemy.orm import sessionmaker, Session
 from typing import Generator, Callable
 
 # Create all tables once at session start
-Base.metadata.create_all(_test_engine)
+# Note: Some tables may have PostgreSQL-only constraints (CHECK with subqueries, JSONB columns)
+# For SQLite compatibility, we attempt Base.metadata.create_all() first,
+# then manually create any tables that failed due to PostgreSQL-specific features.
+try:
+    Base.metadata.create_all(_test_engine)
+except Exception as e:
+    print(f"Warning: Some tables could not be created via metadata: {e}")
+
+# Get the list of tables that were actually created
+from sqlalchemy import inspect as sqlalchemy_inspect
+created_tables = set(sqlalchemy_inspect(_test_engine).get_table_names())
+
+# Manually create content tables for SQLite compatibility
+# These tables have PostgreSQL-specific features (JSONB columns, CHECK with subqueries)
+# that SQLite doesn't support natively.
+with _test_engine.connect() as conn:
+    # Version tables (use TEXT for JSON instead of JSONB)
+    version_table_defs = [
+        """CREATE TABLE IF NOT EXISTS skill_version (
+            id TEXT PRIMARY KEY,
+            skill_identity_id TEXT NOT NULL,
+            version_number INTEGER NOT NULL,
+            canonical_hash TEXT NOT NULL,
+            content_json TEXT NOT NULL,
+            dependency_hashes TEXT NOT NULL DEFAULT '{}',
+            created_at DATETIME NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS lesson_version (
+            id TEXT PRIMARY KEY,
+            lesson_identity_id TEXT NOT NULL,
+            version_number INTEGER NOT NULL,
+            canonical_hash TEXT NOT NULL,
+            content_json TEXT NOT NULL,
+            skill_version_refs TEXT NOT NULL DEFAULT '[]',
+            concept_refs TEXT NOT NULL DEFAULT '[]',
+            dependency_hashes TEXT NOT NULL DEFAULT '{}',
+            created_at DATETIME NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS exercise_version (
+            id TEXT PRIMARY KEY,
+            exercise_identity_id TEXT NOT NULL,
+            version_number INTEGER NOT NULL,
+            canonical_hash TEXT NOT NULL,
+            content_json TEXT NOT NULL,
+            solution_data TEXT NOT NULL,
+            skill_version_refs TEXT NOT NULL DEFAULT '[]',
+            lesson_version_ref TEXT,
+            dependency_hashes TEXT NOT NULL DEFAULT '{}',
+            created_at DATETIME NOT NULL
+        )""",
+    ]
+
+    # Publication tables (no CHECK constraints with subqueries for SQLite)
+    publication_table_defs = [
+        """CREATE TABLE IF NOT EXISTS skill_publication (
+            id TEXT PRIMARY KEY,
+            skill_identity_id TEXT NOT NULL,
+            skill_version_id TEXT NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+            activated_at DATETIME NOT NULL,
+            retired_at DATETIME
+        )""",
+        """CREATE TABLE IF NOT EXISTS lesson_publication (
+            id TEXT PRIMARY KEY,
+            lesson_identity_id TEXT NOT NULL,
+            lesson_version_id TEXT NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+            activated_at DATETIME NOT NULL,
+            retired_at DATETIME
+        )""",
+        """CREATE TABLE IF NOT EXISTS exercise_publication (
+            id TEXT PRIMARY KEY,
+            exercise_identity_id TEXT NOT NULL,
+            exercise_version_id TEXT NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+            activated_at DATETIME NOT NULL,
+            retired_at DATETIME
+        )""",
+    ]
+
+    # Evidence table
+    evidence_table_def = """CREATE TABLE IF NOT EXISTS evidence (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            exercise_identity_id TEXT NOT NULL,
+            exercise_version_id TEXT NOT NULL,
+            submission_data TEXT NOT NULL,
+            evaluation_result TEXT NOT NULL,
+            created_at DATETIME NOT NULL,
+            anonymized_at DATETIME
+        )"""
+
+    all_table_defs = version_table_defs + publication_table_defs + [evidence_table_def]
+
+    for sql in all_table_defs:
+        try:
+            conn.execute(text(sql))
+        except Exception as e:
+            print(f"Warning: Could not create table: {e}")
+    conn.commit()
 
 TestingSessionLocal = session.SessionLocal
 
@@ -117,8 +221,24 @@ _patch_sessionlocal_into_all_modules()
 def _truncate_all_tables(session: Session):
     """Delete all rows from all mapped tables to provide clean isolation."""
     # Reverse-ordered to respect FK constraints
+    from sqlalchemy import inspect as sqlalchemy_inspect
+    existing_tables = sqlalchemy_inspect(session.get_bind()).get_table_names()
     for table in reversed(Base.metadata.sorted_tables):
-        session.execute(text(f"DELETE FROM {table.name}"))
+        if table.name in existing_tables:
+            try:
+                session.execute(text(f"DELETE FROM {table.name}"))
+            except Exception:
+                pass  # Skip tables that can't be deleted
+
+    # Manually truncate content tables (not in Base.metadata due to SQLite incompatibility)
+    content_tables = ['skill_publication', 'lesson_publication', 'exercise_publication', 'evidence']
+    for table_name in content_tables:
+        if table_name in existing_tables:
+            try:
+                session.execute(text(f"DELETE FROM {table_name}"))
+            except Exception:
+                pass
+
     session.commit()
 
 

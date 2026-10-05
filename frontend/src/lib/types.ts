@@ -338,6 +338,98 @@ export interface IntroductionStateResponse {
   daily_time: string | null;
 }
 
+// -------------------- Content (Skills / Lessons / Exercises) --------------------
+
+export interface SkillIdentityResponse {
+  id: number;
+  name: string;
+  description?: string | null;
+  slug: string;
+}
+
+export interface SkillVersionResponse {
+  id: number;
+  skill_id: number;
+  version: number;
+  content?: Record<string, unknown> | null;
+  created_at?: string;
+}
+
+export interface SkillListResponse {
+  skills: SkillIdentityResponse[];
+}
+
+export interface LessonIdentityResponse {
+  id: number;
+  name: string;
+  description?: string | null;
+  slug: string;
+  skill_id: number;
+}
+
+export interface LessonVersionResponse {
+  id: number;
+  lesson_id: number;
+  version: number;
+  content?: Record<string, unknown> | null;
+  created_at?: string;
+}
+
+export interface LessonListResponse {
+  lessons: LessonIdentityResponse[];
+}
+
+export interface ExerciseIdentityResponse {
+  id: number;
+  name: string;
+  description?: string | null;
+  slug: string;
+  lesson_id: number;
+  exercise_type: string;
+  max_attempts?: number | null;
+}
+
+export interface ExerciseVersionResponse {
+  id: number;
+  exercise_id: number;
+  version: number;
+  instructions?: string | null;
+  expected_format?: Record<string, unknown> | null;
+  created_at?: string;
+}
+
+export interface ExerciseListResponse {
+  exercises: ExerciseIdentityResponse[];
+}
+
+export interface ExerciseSubmitRequest {
+  attempt_content: Record<string, unknown>;
+  version: number;
+}
+
+export interface ExerciseSubmitResponse {
+  id: number;
+  exercise_id: number;
+  user_id: number;
+  version: number;
+  score?: number | null;
+  feedback?: string | null;
+  submitted_at: string;
+}
+
+export interface EvidenceResponse {
+  id: number;
+  exercise_id: number;
+  exercise_name: string;
+  skill_id?: number | null;
+  skill_name?: string | null;
+  lesson_id?: number | null;
+  lesson_name?: string | null;
+  score?: number | null;
+  feedback?: string | null;
+  submitted_at: string;
+}
+
 // -------------------- UI / App --------------------
 
 export type LoadingState = "idle" | "loading" | "success" | "error";

@@ -49,7 +49,7 @@ GROQ_API_KEY=your_groq_api_key_here
 
 # Fallback configuration (FreeLLM glm-4.5-flash)
 # To enable fallback, set these when primary fails:
-# FREELLM_API_KEY=freellmapi-e984a21ed7ef7a84e8c000b8af6386188d7c7adb62bf8e94
+# FREELLM_API_KEY=<REDACTED-SECRET>
 # FREELLM_BASE_URL=http://localhost:3001/v1
 ```
 
@@ -69,7 +69,7 @@ Set FreeLLM as primary when desired:
 ```ini
 AI_PROVIDER=openai
 AI_MODEL=glm-4.5-flash
-OPENAI_API_KEY=freellmapi-e984a21ed7ef7a84e8c000b8af6386188d7c7adb62bf8e94
+OPENAI_API_KEY=<REDACTED-SECRET>
 OPENAI_API_BASE=http://localhost:3001/v1  # if supported by LiteLLM
 ```
 

@@ -6,7 +6,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Users/bhave/.local/bin/graphify.EXE hook-guard search"
+            "command": "python -m graphify.cli _run_hook_guard search"
           }
         ]
       },
@@ -15,7 +15,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "C:/Users/bhave/.local/bin/graphify.EXE hook-guard read --strict"
+            "command": "python -m graphify.cli _run_hook_guard read --strict"
           }
         ]
       }

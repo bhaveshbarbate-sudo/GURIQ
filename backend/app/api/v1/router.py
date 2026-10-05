@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from app.modules.ai.router import router as ai_router
 from app.modules.auth.router import router as auth_router
+from app.modules.content.router import router as content_router
 from app.modules.evaluations.router import router as evaluations_router
 from app.modules.memory.router import router as memory_router
 from app.modules.missions.router import router as missions_router
@@ -19,6 +20,8 @@ api_router.include_router(auth_router, prefix="/auth")
 api_router.include_router(users_router, prefix="/users")
 api_router.include_router(ai_router, prefix="/ai")
 api_router.include_router(onboarding_router, prefix="/onboarding")
+# Phase 1: Content Foundation endpoints
+api_router.include_router(content_router, prefix="/content")
 # Phase 2.5: existing roadmap endpoints (POST /roadmap, GET /roadmap)
 api_router.include_router(roadmap_router, prefix="/roadmap")
 # Phase 2.8: modification & rebuild endpoints (PATCH /roadmaps/{id},

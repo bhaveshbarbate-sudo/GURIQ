@@ -8,6 +8,12 @@ import {
   ConversationDetail,
   EvaluationListResponse,
   EvaluationResponse,
+  ExerciseIdentityResponse,
+  ExerciseListResponse,
+  ExerciseSubmitRequest,
+  ExerciseSubmitResponse,
+  ExerciseVersionResponse,
+  EvidenceResponse,
   LoginRequest,
   MemorySearchResponse,
   MissionAttemptResponse,
@@ -28,6 +34,9 @@ import {
   RoadmapRebuildResponse,
   RoadmapResponse,
   SignupRequest,
+  SkillIdentityResponse,
+  SkillListResponse,
+  SkillVersionResponse,
   TokenResponse,
   UserAchievementResponse,
   UserProgressResponse,
@@ -35,6 +44,9 @@ import {
   WeeklyReviewResponse,
   IntroductionStateResponse,
   IntroductionSubmitRequest,
+  LessonIdentityResponse,
+  LessonListResponse,
+  LessonVersionResponse,
 } from "./types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -490,4 +502,115 @@ export async function submitIntroduction(
     method: "POST",
     body: JSON.stringify(body),
   });
+}
+
+// -------------------- Content (Skills / Lessons / Exercises) --------------------
+
+/**
+ * GET /api/v1/skills — list all published skills.
+ */
+export async function listSkills(): Promise<SkillListResponse> {
+  return request<SkillListResponse>("/api/v1/skills");
+}
+
+/**
+ * GET /api/v1/skills/{id} — fetch a single skill by id.
+ */
+export async function getSkill(id: number): Promise<SkillIdentityResponse> {
+  return request<SkillIdentityResponse>(`/api/v1/skills/${id}`);
+}
+
+/**
+ * GET /api/v1/skills/{id}/versions — fetch the latest version of a skill.
+ */
+export async function getSkillVersion(id: number): Promise<SkillVersionResponse> {
+  return request<SkillVersionResponse>(`/api/v1/skills/${id}/versions`);
+}
+
+/**
+ * GET /api/v1/lessons — list all published lessons.
+ * @param skillId Optional filter by skill id.
+ */
+export async function listLessons(skillId?: number): Promise<LessonListResponse> {
+  const path = skillId !== undefined
+    ? `/api/v1/lessons?skill_id=${skillId}`
+    : "/api/v1/lessons";
+  return request<LessonListResponse>(path);
+}
+
+/**
+ * GET /api/v1/lessons/{id} — fetch a single lesson by id.
+ */
+export async function getLesson(id: number): Promise<LessonIdentityResponse> {
+  return request<LessonIdentityResponse>(`/api/v1/lessons/${id}`);
+}
+
+/**
+ * GET /api/v1/lessons/{id}/versions — fetch the latest version of a lesson.
+ */
+export async function getLessonVersion(id: number): Promise<LessonVersionResponse> {
+  return request<LessonVersionResponse>(`/api/v1/lessons/${id}/versions`);
+}
+
+/**
+ * GET /api/v1/exercises — list all published exercises.
+ * @param lessonId Optional filter by lesson id.
+ */
+export async function listExercises(lessonId?: number): Promise<ExerciseListResponse> {
+  const path = lessonId !== undefined
+    ? `/api/v1/exercises?lesson_id=${lessonId}`
+    : "/api/v1/exercises";
+  return request<ExerciseListResponse>(path);
+}
+
+/**
+ * GET /api/v1/exercises/{id} — fetch a single exercise by id.
+ */
+export async function getExercise(id: number): Promise<ExerciseIdentityResponse> {
+  return request<ExerciseIdentityResponse>(`/api/v1/exercises/${id}`);
+}
+
+/**
+ * GET /api/v1/exercises/{id}/versions — fetch the latest version of an exercise.
+ * IMPORTANT: The solution data is NOT included in this response — only the
+ * instructions, expected format, and metadata needed to render the form.
+ */
+export async function getExerciseVersion(id: number): Promise<ExerciseVersionResponse> {
+  return request<ExerciseVersionResponse>(`/api/v1/exercises/${id}/versions`);
+}
+
+/**
+ * POST /api/v1/exercises/{id}/submit — submit an exercise attempt.
+ * The backend enforces an exact version match. If the submitted version
+ * does not match the current version of the exercise, the request is rejected.
+ */
+export async function submitExercise(
+  exerciseId: number,
+  body: ExerciseSubmitRequest
+): Promise<ExerciseSubmitResponse> {
+  return request<ExerciseSubmitResponse>(
+    `/api/v1/exercises/${exerciseId}/submit`,
+    {
+      method: "POST",
+      body: JSON.stringify(body),
+    }
+  );
+}
+
+/**
+ * GET /api/v1/evidence — fetch the current user's evidence history.
+ * Evidence is user-isolated: only the authenticated user's submissions are returned.
+ */
+export async function getEvidence(): Promise<EvidenceResponse[]> {
+  return request<EvidenceResponse[]>("/api/v1/evidence");
+}
+
+/**
+ * GET /api/v1/evidence?version={version} — fetch evidence filtered by version.
+ * @param version The exercise version id to filter by.
+ */
+export async function getEvidenceByVersion(version: number): Promise<EvidenceResponse[]> {
+  return request<EvidenceResponse[]>(
+    `/api/v1/evidence?version=${version}`
+  );
 }

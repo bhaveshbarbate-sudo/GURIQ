@@ -57,6 +57,11 @@ class User(Base):
         back_populates="user",
         cascade="all, delete-orphan",
     )
+    evidence_records = relationship(
+        "Evidence",
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
 
 
 class Profile(Base):

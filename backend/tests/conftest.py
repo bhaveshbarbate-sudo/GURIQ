@@ -62,8 +62,99 @@ for _mod in [
     "app.modules.memory.models",
     "app.modules.evaluations.models",
     "app.modules.onboarding.models",
+    "app.modules.content.models",  # Phase 1 content foundation
 ]:
     importlib.import_module(_mod)
+
+# Create all tables in the in-memory engine (skip tables with unsupported CHECK constraints)
+from sqlalchemy import inspect
+inspector = inspect(_test_engine)
+existing_tables = set(inspector.get_table_names())
+
+for table in Base.metadata.sorted_tables:
+    if table.name not in existing_tables:
+        try:
+            table.create(bind=_test_engine, checkfirst=True)
+        except Exception:
+            pass  # Skip tables with unsupported constraints (e.g., CHECK with subqueries)
+
+# Manually create content tables for SQLite compatibility
+# These tables have PostgreSQL-specific features (JSONB columns, CHECK with subqueries)
+with _test_engine.connect() as conn:
+    table_defs = [
+        """CREATE TABLE IF NOT EXISTS skill_version (
+            id TEXT PRIMARY KEY,
+            skill_identity_id TEXT NOT NULL,
+            version_number INTEGER NOT NULL,
+            canonical_hash TEXT NOT NULL,
+            content_json TEXT NOT NULL,
+            dependency_hashes TEXT NOT NULL DEFAULT '{}',
+            created_at DATETIME NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS lesson_version (
+            id TEXT PRIMARY KEY,
+            lesson_identity_id TEXT NOT NULL,
+            version_number INTEGER NOT NULL,
+            canonical_hash TEXT NOT NULL,
+            content_json TEXT NOT NULL,
+            skill_version_refs TEXT NOT NULL DEFAULT '[]',
+            concept_refs TEXT NOT NULL DEFAULT '[]',
+            dependency_hashes TEXT NOT NULL DEFAULT '{}',
+            created_at DATETIME NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS exercise_version (
+            id TEXT PRIMARY KEY,
+            exercise_identity_id TEXT NOT NULL,
+            version_number INTEGER NOT NULL,
+            canonical_hash TEXT NOT NULL,
+            content_json TEXT NOT NULL,
+            solution_data TEXT NOT NULL,
+            skill_version_refs TEXT NOT NULL DEFAULT '[]',
+            lesson_version_ref TEXT,
+            dependency_hashes TEXT NOT NULL DEFAULT '{}',
+            created_at DATETIME NOT NULL
+        )""",
+        """CREATE TABLE IF NOT EXISTS skill_publication (
+            id TEXT PRIMARY KEY,
+            skill_identity_id TEXT NOT NULL,
+            skill_version_id TEXT NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+            activated_at DATETIME NOT NULL,
+            retired_at DATETIME
+        )""",
+        """CREATE TABLE IF NOT EXISTS lesson_publication (
+            id TEXT PRIMARY KEY,
+            lesson_identity_id TEXT NOT NULL,
+            lesson_version_id TEXT NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+            activated_at DATETIME NOT NULL,
+            retired_at DATETIME
+        )""",
+        """CREATE TABLE IF NOT EXISTS exercise_publication (
+            id TEXT PRIMARY KEY,
+            exercise_identity_id TEXT NOT NULL,
+            exercise_version_id TEXT NOT NULL,
+            status VARCHAR(16) NOT NULL DEFAULT 'ACTIVE',
+            activated_at DATETIME NOT NULL,
+            retired_at DATETIME
+        )""",
+        """CREATE TABLE IF NOT EXISTS evidence (
+            id TEXT PRIMARY KEY,
+            user_id INTEGER NOT NULL,
+            exercise_identity_id TEXT NOT NULL,
+            exercise_version_id TEXT NOT NULL,
+            submission_data TEXT NOT NULL,
+            evaluation_result TEXT NOT NULL,
+            created_at DATETIME NOT NULL,
+            anonymized_at DATETIME
+        )""",
+    ]
+    for sql in table_defs:
+        try:
+            conn.execute(text(sql))
+        except Exception:
+            pass
+    conn.commit()
 
 # Now load the app — this also imports every service module
 from app.main import app  # noqa: E402
@@ -97,9 +188,6 @@ def _patch_sessionlocal_into_all_modules() -> None:
 
 _patch_sessionlocal_into_all_modules()
 
-# Create the schema in the in-memory engine
-Base.metadata.create_all(_test_engine)
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
@@ -108,8 +196,28 @@ from typing import Generator
 
 
 def _truncate_all_tables(session: Session) -> None:
+    """Delete all rows from all mapped tables to provide clean isolation."""
+    from sqlalchemy import inspect as sqlalchemy_inspect
+    existing_tables = set(sqlalchemy_inspect(session.get_bind()).get_table_names())
+
+    # Truncate mapped tables in reverse order
     for table in reversed(Base.metadata.sorted_tables):
-        session.execute(text(f"DELETE FROM {table.name}"))
+        if table.name in existing_tables:
+            try:
+                session.execute(text(f"DELETE FROM {table.name}"))
+            except Exception:
+                pass
+
+    # Manually truncate content tables (not in Base.metadata due to SQLite incompatibility)
+    content_tables = ['skill_publication', 'lesson_publication', 'exercise_publication', 'evidence',
+                      'skill_version', 'lesson_version', 'exercise_version']
+    for table_name in content_tables:
+        if table_name in existing_tables:
+            try:
+                session.execute(text(f"DELETE FROM {table_name}"))
+            except Exception:
+                pass
+
     session.commit()
 
 

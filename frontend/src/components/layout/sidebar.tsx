@@ -6,6 +6,7 @@ import { getInitials } from "@/lib/utils";
 import {
   Award,
   BarChart3,
+  BookOpen,
   Compass,
   LayoutDashboard,
   ListTodo,
@@ -23,6 +24,12 @@ const navGroups = [
       { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
       { href: "/roadmap", label: "Roadmap", icon: Compass },
       { href: "/missions", label: "Today's Missions", icon: ListTodo },
+    ],
+  },
+  {
+    label: "Learn",
+    items: [
+      { href: "/content/skills", label: "Content", icon: BookOpen },
     ],
   },
   {

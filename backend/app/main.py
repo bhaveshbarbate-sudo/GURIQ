@@ -52,6 +52,34 @@ except Exception:
     _register_sqlite_jsonb_shim()
 
 # ---------------------------------------------------------------------------
+# SQLite UUID compilation shim
+# Maps PostgreSQL UUID (PG_UUID) to SQLite TEXT for DDL compilation.
+# This is needed because models use UUID from sqlalchemy.dialects.postgresql.
+# The shim is registered conditionally based on the detected database dialect
+# at engine creation time, so production (PostgreSQL) uses native UUID
+# while test environments (SQLite) get the compatibility mapping.
+# ---------------------------------------------------------------------------
+from sqlalchemy.dialects.postgresql import UUID as _UUID
+
+def _register_sqlite_uuid_shim() -> None:
+    """Register the UUID -> TEXT DDL shim for SQLite only."""
+    @_compiles(_UUID, "sqlite")
+    def _compile_uuid_sqlite(type_, compiler, **kw):
+        return "TEXT"
+
+    @_compiles(_UUID, "pysqlite")
+    def _compile_uuid_pysqlite(type_, compiler, **kw):
+        return "TEXT"
+
+# Register the shim only when the *current* engine dialect is SQLite.
+try:
+    from .database.connection import engine as _engine_uuid
+    if _engine_uuid.dialect.name in ("sqlite", "pysqlite"):
+        _register_sqlite_uuid_shim()
+except Exception:
+    _register_sqlite_uuid_shim()
+
+# ---------------------------------------------------------------------------
 # Database initialization
 # Import all models to register them with Base.metadata.
 # Schema is managed exclusively by Alembic migrations (alembic/versions/).
