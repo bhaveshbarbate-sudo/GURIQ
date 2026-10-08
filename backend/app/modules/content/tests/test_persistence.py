@@ -137,8 +137,8 @@ class TestSkillVersion:
     def test_create_skill_version_new_version_on_change(self, db_session: Session, system_user: User, skill_content: SkillContent):
         """Changing content creates version 2."""
         v1 = create_skill_version(system_user, skill_content)
-        skill_content.description = "Modified description"
-        v2 = create_skill_version(system_user, skill_content)
+        updated_content = skill_content.model_copy(update={"description": "Modified description"})
+        v2 = create_skill_version(system_user, updated_content)
         assert v2.version_number == 2
         assert v2.canonical_hash != v1.canonical_hash
 
@@ -183,8 +183,8 @@ class TestSkillVersion:
         v1 = create_skill_version(system_user, skill_content)
         publish_skill_version(system_user, v1.skill_identity_id, v1.id)
 
-        skill_content.description = "Updated"
-        v2 = create_skill_version(system_user, skill_content)
+        updated_content = skill_content.model_copy(update={"description": "Updated"})
+        v2 = create_skill_version(system_user, updated_content)
         publish_skill_version(system_user, v2.skill_identity_id, v2.id)
 
         published = get_published_skill(v1.skill_identity_id)
@@ -203,8 +203,8 @@ class TestSkillVersion:
     def test_publish_skill_version_wrong_identity_raises(self, db_session: Session, system_user: User, skill_content: SkillContent):
         """Publishing version from different identity raises SkillNotFoundError."""
         v1 = create_skill_version(system_user, skill_content)
-        skill_content.title = "Other"
-        v2 = create_skill_version(system_user, skill_content)
+        other_content = skill_content.model_copy(update={"title": "Other"})
+        v2 = create_skill_version(system_user, other_content)
 
         with pytest.raises(SkillNotFoundError):
             publish_skill_version(system_user, v1.skill_identity_id, v2.id)
@@ -265,8 +265,8 @@ class TestLessonVersion:
         v1 = create_lesson_version(system_user, lesson_content)
         publish_lesson_version(system_user, v1.lesson_identity_id, v1.id)
 
-        lesson_content.description = "Updated"
-        v2 = create_lesson_version(system_user, lesson_content)
+        updated_content = lesson_content.model_copy(update={"description": "Updated"})
+        v2 = create_lesson_version(system_user, updated_content)
         publish_lesson_version(system_user, v2.lesson_identity_id, v2.id)
 
         published = get_published_lesson(v1.lesson_identity_id)
@@ -275,8 +275,8 @@ class TestLessonVersion:
     def test_publish_lesson_version_wrong_identity_raises(self, db_session: Session, system_user: User, lesson_content: LessonContent):
         """Wrong identity raises LessonNotFoundError."""
         v1 = create_lesson_version(system_user, lesson_content)
-        lesson_content.title = "Other"
-        v2 = create_lesson_version(system_user, lesson_content)
+        other_content = lesson_content.model_copy(update={"title": "Other"})
+        v2 = create_lesson_version(system_user, other_content)
 
         with pytest.raises(LessonNotFoundError):
             publish_lesson_version(system_user, v1.lesson_identity_id, v2.id)
@@ -363,8 +363,8 @@ class TestExerciseVersion:
         v1 = create_exercise_version(system_user, exercise_content)
         publish_exercise_version(system_user, v1.exercise_identity_id, v1.id)
 
-        exercise_content.prompt = "Updated"
-        v2 = create_exercise_version(system_user, exercise_content)
+        updated_content = exercise_content.model_copy(update={"prompt": "Updated"})
+        v2 = create_exercise_version(system_user, updated_content)
         publish_exercise_version(system_user, v2.exercise_identity_id, v2.id)
 
         published = get_published_exercise(v1.exercise_identity_id)
@@ -373,8 +373,8 @@ class TestExerciseVersion:
     def test_publish_exercise_version_wrong_identity_raises(self, db_session: Session, system_user: User, exercise_content: ExerciseContent):
         """Wrong identity raises ExerciseNotFoundError."""
         v1 = create_exercise_version(system_user, exercise_content)
-        exercise_content.prompt = "Other"
-        v2 = create_exercise_version(system_user, exercise_content)
+        other_content = exercise_content.model_copy(update={"prompt": "Other"})
+        v2 = create_exercise_version(system_user, other_content)
 
         with pytest.raises(ExerciseNotFoundError):
             publish_exercise_version(system_user, v1.exercise_identity_id, v2.id)
@@ -407,8 +407,8 @@ class TestEvidence:
     def test_create_evidence_wrong_version_raises(self, db_session: Session, system_user: User, exercise_content: ExerciseContent):
         """Version not matching identity raises ExerciseNotFoundError."""
         v1 = create_exercise_version(system_user, exercise_content)
-        exercise_content.prompt = "Other"
-        v2 = create_exercise_version(system_user, exercise_content)
+        other_content = exercise_content.model_copy(update={"prompt": "Other"})
+        v2 = create_exercise_version(system_user, other_content)
 
         with pytest.raises(ExerciseNotFoundError):
             create_evidence(
@@ -521,7 +521,7 @@ class TestSolutionDataSecurity:
         version = create_exercise_version(system_user, exercise_content)
         publish_exercise_version(system_user, version.exercise_identity_id, version.id)
 
-        published = get_published_exercise(version.exercise_identity_id)
+        published = get_published_exercise(version.exercise_identity_id, session=db_session)
         assert published is not None
         assert published.id == version.id
 

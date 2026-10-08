@@ -66,7 +66,7 @@ from sqlalchemy import (
     String,
     Text,
 )
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import relationship
 
 from app.database.base import Base
@@ -164,6 +164,14 @@ class Mission(Base):
                         (e.g., estimated_minutes, tags). Currently
                         always an empty dict. NEVER exposed to
                         clients.
+    - exercise_version_id : FK to exercise_version.id. The exact,
+                        immutable exercise version this mission
+                        references. NULL for non-exercise missions
+                        (reflect, progress_update). It is the
+                        execution reference for the mission: later
+                        publication changes must NOT change existing
+                        mission semantics, so this column is set once
+                        at generation time and never updated.
     - is_completed    : Whether the mission has been completed.
                         Set to True by the completion endpoint in
                         Phase 2.9b. Exposed to clients.
@@ -196,6 +204,12 @@ class Mission(Base):
     description = Column(Text, nullable=False)
     rationale = Column(Text, nullable=True)
     metadata_json = Column(JSONB, nullable=False, default=dict)
+    exercise_version_id = Column(
+        UUID(as_uuid=True),
+        ForeignKey("exercise_version.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
     is_completed = Column(Boolean, nullable=False, default=False)
     created_at = Column(
         DateTime,
@@ -211,6 +225,7 @@ class Mission(Base):
 
     user = relationship("User")
     roadmap = relationship("Roadmap", foreign_keys=[roadmap_id])
+    exercise_version = relationship("ExerciseVersion", foreign_keys=[exercise_version_id])
     attempts = relationship(
         "MissionAttempt",
         back_populates="mission",

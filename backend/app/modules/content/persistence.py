@@ -356,9 +356,11 @@ def get_published_lesson(identity_id: UUID) -> Optional[LessonVersion]:
         session.close()
 
 
-def get_published_exercise(identity_id: UUID) -> Optional[ExerciseVersion]:
+def get_published_exercise(identity_id: UUID, session: Optional[Session] = None) -> Optional[ExerciseVersion]:
     """Get the currently published (ACTIVE) exercise version for an identity."""
-    session: Session = _get_session()
+    owns_session = session is None
+    if owns_session:
+        session = _get_session()
     try:
         pub = session.query(ExercisePublication).filter(
             ExercisePublication.exercise_identity_id == identity_id,
@@ -368,7 +370,8 @@ def get_published_exercise(identity_id: UUID) -> Optional[ExerciseVersion]:
             return None
         return session.query(ExerciseVersion).filter(ExerciseVersion.id == pub.exercise_version_id).first()
     finally:
-        session.close()
+        if owns_session:
+            session.close()
 
 
 # ---------------------------------------------------------------------------
@@ -381,15 +384,29 @@ def create_evidence(
     exercise_version_id: UUID,
     submission_data: dict,
     evaluation_result: dict,
+    session: Optional[Session] = None,
 ) -> Evidence:
-    """Create an evidence record for a user's exercise submission.
+    """
+    Create an evidence record for a user's exercise submission.
+
+    The evaluation_result is stored as-is (not modified). Evidence XP calculation
+    queries evaluation_result->>'matched' = 'true' to determine if evidence
+    counts toward XP.
 
     Validates that the exercise_version_id belongs to the exercise_identity_id.
+
+    Args:
+        session: Optional SQLAlchemy Session. If provided, the caller owns
+                 the transaction (no commit/close). If None, a new session
+                 is created and managed internally (backward compatible).
     """
     if user is None:
         raise ValueError("User must not be None.")
 
-    session: Session = _get_session()
+    owns_session = session is None
+    if owns_session:
+        session = _get_session()
+
     try:
         # Verify version belongs to identity
         version = session.query(ExerciseVersion).filter(
@@ -411,30 +428,34 @@ def create_evidence(
         try:
             session.flush()
         except SQLAlchemyError as exc:
-            session.rollback()
+            if owns_session:
+                session.rollback()
             logger.warning("Failed to flush evidence.")
             raise ContentPersistenceError("Failed to persist evidence.") from exc
 
-        try:
-            session.commit()
-        except SQLAlchemyError as exc:
-            session.rollback()
-            logger.warning("Failed to commit evidence.")
-            raise ContentPersistenceError("Failed to persist evidence.") from exc
+        if owns_session:
+            try:
+                session.commit()
+            except SQLAlchemyError as exc:
+                session.rollback()
+                logger.warning("Failed to commit evidence.")
+                raise ContentPersistenceError("Failed to persist evidence.") from exc
 
         session.refresh(evidence)
         return evidence
     except (ExerciseNotFoundError, ContentPersistenceError):
         raise
     except SQLAlchemyError as exc:
-        try:
-            session.rollback()
-        except Exception:
-            pass
+        if owns_session:
+            try:
+                session.rollback()
+            except Exception:
+                pass
         logger.warning("Unexpected database error while creating evidence.")
         raise ContentPersistenceError("Failed to create evidence.") from exc
     finally:
-        session.close()
+        if owns_session:
+            session.close()
 
 
 def get_user_evidence(user: User, exercise_identity_id: Optional[UUID] = None) -> List[Evidence]:
@@ -886,8 +907,8 @@ def create_exercise_version(
         session.add(new_version)
 
         # Create skill relationships (ExerciseSkill junction)
-        if skill_canonical_keys:
-            for skill_key in skill_canonical_keys:
+        if _skill_keys:
+            for skill_key in _skill_keys:
                 skill_identity = session.query(SkillIdentity).filter(
                     SkillIdentity.canonical_key == skill_key
                 ).first()

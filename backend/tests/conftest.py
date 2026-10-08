@@ -27,7 +27,7 @@ if backend_path not in sys.path:
     sys.path.insert(0, backend_path)
 
 # In-memory SQLite test engine (StaticPool so connections share state)
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
@@ -179,6 +179,7 @@ def _patch_sessionlocal_into_all_modules() -> None:
         "app.modules.introduction.service",
         "app.modules.progress",
         "app.services.growth",
+        "app.modules.content.persistence",  # Phase 2: content persistence
     ]
     for name in candidates:
         mod = sys.modules.get(name)
@@ -223,13 +224,21 @@ def _truncate_all_tables(session: Session) -> None:
 
 @pytest.fixture(scope="function")
 def db_session() -> Generator[Session, None, None]:
-    """Clean per-test in-memory database session."""
+    """Clean per-test in-memory database session.
+
+    Uses a savepoint (nested transaction) for isolation — SQLite
+    cannot roll back DELETEs from a different transaction, so we
+    rely on savepoints instead of truncation for clean isolation.
+    """
     session = TestingSessionLocal()
+    session.begin_nested()  # savepoint for this test
     try:
-        _truncate_all_tables(session)
         yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
     finally:
-        _truncate_all_tables(session)
         session.close()
 
 
@@ -251,10 +260,12 @@ def client(db_session) -> Generator[TestClient, None, None]:
     import app.config as config_mod
     import app.database.connection as conn_mod
     import app.database.session as sess_mod
+    import app.core.security as sec_mod
 
     rl._rate_limiter = None
     rl.refresh_settings()
     config_mod._settings_instance = None  # force Settings() re-read
+    sec_mod.refresh_settings()  # force security module to re-read settings
 
     # Force-disable rate limiting for non-rate-limit tests
     settings = rl.get_settings()

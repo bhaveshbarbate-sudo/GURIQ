@@ -112,6 +112,9 @@ def assemble_messages(
         skills=user_context.skills,
         interests=user_context.interests,
         future_goal=user_context.future_goal,
+        skills_practiced=user_context.skills_practiced,
+        growth_score=user_context.growth_score,
+        level=user_context.level,
         include_signal_instructions=is_onboarding,
         include_stage_guidance=is_onboarding,
     )

@@ -87,6 +87,7 @@ from app.modules.missions.schemas import (
     ReflectionResponse,
 )
 from app.modules.users.models import User
+from app.services.growth import recalc_xp_for_user, update_growth_score_for_user
 
 
 logger = logging.getLogger(__name__)
@@ -688,6 +689,29 @@ def post_mission_reflection(
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail="Reflection persistence failed.",
+        )
+
+    # Recalculate XP and growth score after reflection creation (best-effort)
+    # If recalc fails, the reflection record is still persisted.
+    try:
+        from app.database.session import SessionLocal
+        session = SessionLocal()
+        try:
+            recalc_xp_for_user(session, current_user)
+            update_growth_score_for_user(session, current_user)
+            session.commit()
+        except Exception as recalc_exc:
+            session.rollback()
+            logger.warning(
+                "Failed to recalc XP/growth after reflection creation for user %s: %s",
+                current_user.id, recalc_exc
+            )
+        finally:
+            session.close()
+    except Exception as outer_exc:
+        logger.warning(
+            "Unexpected error during XP recalc for user %s: %s",
+            current_user.id, outer_exc
         )
 
     return MissionReflectionResponse(

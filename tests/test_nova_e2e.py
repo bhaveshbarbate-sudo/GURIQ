@@ -23,7 +23,6 @@ from __future__ import annotations
 
 import os
 import sys
-import tempfile
 import uuid
 from pathlib import Path
 
@@ -37,8 +36,6 @@ sys.path.insert(0, str(Path(__file__).parent.parent / "backend"))
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.dialects.postgresql import JSONB as _JSONB
 
@@ -48,14 +45,12 @@ def _compile_jsonb_sqlite(type_, compiler, **kw):
     return "JSON"
 
 
-from app.database.base import Base
 from app.main import app
 from app.core.security import hash_password
 from app.modules.users.models import User, Profile
 from app.modules.roadmap.models import Roadmap
 from app.modules.missions.models import Mission, MissionAttempt, Reflection
 from app.modules.evaluations.models import AIEvaluation
-from app.core.dependencies import get_db
 
 
 # --------------------------------------------------------------------------- #
@@ -71,73 +66,14 @@ def force_mock_provider(monkeypatch):
 
 
 @pytest.fixture
-def test_db():
-    """Create a fresh test database with all tables."""
-    db_fd, db_path = tempfile.mkstemp(suffix=".db")
-    os.close(db_fd)
-
-    engine = create_engine(
-        f"sqlite:///{db_path}",
-        connect_args={"check_same_thread": False},
-    )
-
-    Base.metadata.create_all(engine)
-    TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
-
-    yield TestingSessionLocal
-
-    engine.dispose()
-    try:
-        os.unlink(db_path)
-    except PermissionError:
-        pass
-
-
-@pytest.fixture
-def client(test_db, monkeypatch):
-    """Create a TestClient with the test database injected."""
-    import app.modules.auth.service as auth_service
-    import app.modules.missions.persistence as mission_persistence
-    import app.modules.roadmap.persistence as roadmap_persistence
-    import app.modules.users.service as user_service
-    import app.modules.evaluations.persistence as eval_persistence
-    import app.core.dependencies as core_dependencies
-
-    monkeypatch.setattr(auth_service, "SessionLocal", test_db)
-    monkeypatch.setattr(mission_persistence, "SessionLocal", test_db)
-    monkeypatch.setattr(roadmap_persistence, "SessionLocal", test_db)
-    monkeypatch.setattr(user_service, "SessionLocal", test_db)
-    monkeypatch.setattr(eval_persistence, "SessionLocal", test_db)
-    monkeypatch.setattr(core_dependencies, "SessionLocal", test_db)
-
-    def override_get_db():
-        session = test_db()
-        try:
-            yield session
-        finally:
-            session.close()
-
-    app.dependency_overrides[get_db] = override_get_db
-
-    with TestClient(app, raise_server_exceptions=False) as test_client:
-        yield test_client
-
-    app.dependency_overrides.clear()
-
-
-@pytest.fixture
-def test_user(test_db):
+def test_user(db_session):
     """Create a test user and return it."""
-    session = test_db()
-    try:
-        unique_email = f"nova_{uuid.uuid4().hex[:8]}@test.com"
-        user = User(email=unique_email, password_hash=hash_password("TestPass123!"))
-        session.add(user)
-        session.commit()
-        session.refresh(user)
-        return user
-    finally:
-        session.close()
+    unique_email = f"nova_{uuid.uuid4().hex[:8]}@test.com"
+    user = User(email=unique_email, password_hash=hash_password("TestPass123!"))
+    db_session.add(user)
+    db_session.commit()
+    db_session.refresh(user)
+    return user
 
 
 def make_auth_header(user_id: int) -> dict:

@@ -208,6 +208,7 @@ def _patch_sessionlocal_into_all_modules() -> None:
         "app.modules.introduction.service",
         "app.modules.progress",
         "app.services.growth",
+        "app.modules.content.persistence",  # Phase 2: content persistence
     ]
     for name in candidates:
         mod = sys.modules.get(name)
@@ -244,14 +245,21 @@ def _truncate_all_tables(session: Session):
 
 @pytest.fixture(scope="function")
 def db_session() -> Generator[Session, None, None]:
-    """Provides a database session for a test with clean state per test."""
+    """Provides a database session for a test with clean state per test.
+
+    Uses a savepoint (nested transaction) for isolation — SQLite
+    cannot roll back DELETEs from a different transaction, so we
+    rely on savepoints instead of truncation for clean isolation.
+    """
     session = TestingSessionLocal()
+    session.begin_nested()  # savepoint for this test
     try:
-        # Ensure clean state
-        _truncate_all_tables(session)
         yield session
+        session.commit()
+    except Exception:
+        session.rollback()
+        raise
     finally:
-        _truncate_all_tables(session)
         session.close()
 
 
@@ -271,10 +279,12 @@ def client(db_session) -> Generator[TestClient, None, None]:
     import app.config as config_mod
     import app.database.connection as conn_mod
     import app.database.session as sess_mod
+    import app.core.security as sec_mod
 
     rl._rate_limiter = None
     rl.refresh_settings()
     config_mod._settings_instance = None  # force Settings() re-read
+    sec_mod.refresh_settings()  # force security module to re-read settings
     settings = rl.get_settings()
     try:
         settings.RATE_LIMIT_ENABLED = False

@@ -17,7 +17,8 @@ import logging
 from datetime import date, datetime, timedelta
 from typing import List, Optional, Tuple
 
-from sqlalchemy import and_, func, select
+from sqlalchemy import and_, cast, func, select
+from sqlalchemy.types import Boolean
 from sqlalchemy.orm import Session
 
 from app.modules.missions.models import Mission, MissionAttempt, Reflection
@@ -34,6 +35,7 @@ from app.modules.evaluations.models import (
 from app.modules.evaluations.persistence import (
     get_evaluations_for_attempt,
 )
+from app.modules.content.models import Evidence
 from app.models.user_progress import (
     UserAchievement,
     UserProgress,
@@ -41,6 +43,12 @@ from app.models.user_progress import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+# XP Constants
+XP_PER_MISSION_COMPLETION = 10
+XP_PER_REFLECTION = 5
+XP_PER_EVIDENCE_CORRECT = 15
 
 
 class GrowthCalculationError(Exception):
@@ -336,10 +344,10 @@ def award_xp_for_reflection_submission(
 def recalc_xp_for_user(
     session: Session,
     user: User,
-) -> Tuple[int, int]:
+) -> Tuple[int, int, int]:
     """
     Recalculate total XP from scratch for a user.
-    Returns (xp_from_missions, xp_from_reflections).
+    Returns (xp_from_missions, xp_from_reflections, xp_from_evidence).
     """
     if user is None:
         raise ValueError("User must not be None.")
@@ -353,7 +361,7 @@ def recalc_xp_for_user(
             MissionAttempt.status == "completed",
         )
     ).scalar() or 0
-    mission_xp *= 10
+    mission_xp *= XP_PER_MISSION_COMPLETION
 
     # XP from reflections: 5 XP each
     # P0.5: was an unscoped global count of MissionAttempt rows (see
@@ -361,9 +369,22 @@ def recalc_xp_for_user(
     reflection_xp = session.execute(
         select(func.count(Reflection.id)).where(Reflection.user_id == user.id)
     ).scalar() or 0
-    reflection_xp *= 5
+    reflection_xp *= XP_PER_REFLECTION
 
-    total_xp = mission_xp + reflection_xp
+    # XP from evidence: 15 XP per distinct exercise_version_id where evaluation_result->>'matched' = 'true'
+    # Using DISTINCT to ensure idempotency - submitting the same exercise correctly multiple times
+    # should only award XP once.
+    # Portable JSON expression that works on both PostgreSQL and SQLite
+    evidence_xp = session.execute(
+        select(func.count(func.distinct(Evidence.exercise_version_id)))
+        .where(
+            Evidence.user_id == user.id,
+            cast(func.json_extract(Evidence.evaluation_result, '$.matched'), Boolean) == True,
+        )
+    ).scalar() or 0
+    evidence_xp *= XP_PER_EVIDENCE_CORRECT
+
+    total_xp = mission_xp + reflection_xp + evidence_xp
 
     stats = (
         session.query(UserProgress)
@@ -378,7 +399,7 @@ def recalc_xp_for_user(
         stats.xp = total_xp
         session.flush()
 
-    return mission_xp, reflection_xp
+    return mission_xp, reflection_xp, evidence_xp
 
 
 # ---------------------------------------------------------------------------

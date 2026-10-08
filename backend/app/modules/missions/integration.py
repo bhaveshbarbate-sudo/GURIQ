@@ -571,6 +571,31 @@ def create_reflection_for_user(
             "reflection preserved."
         )
 
+    # Step 3: Recalculate XP and growth score (best-effort).
+    # Mirrors the pattern used in submit_exercise to ensure
+    # UserProgress.xp reflects the new reflection.
+    try:
+        from app.database.session import SessionLocal
+        xp_session = SessionLocal()
+        try:
+            from app.services.growth import recalc_xp_for_user, update_growth_score_for_user
+            recalc_xp_for_user(xp_session, user)
+            update_growth_score_for_user(xp_session, user)
+            xp_session.commit()
+        except Exception as recalc_exc:
+            xp_session.rollback()
+            logger.warning(
+                "Failed to recalc XP/growth after reflection for user %s: %s",
+                user.id, recalc_exc
+            )
+        finally:
+            xp_session.close()
+    except Exception as outer_exc:
+        logger.warning(
+            "Unexpected error during XP recalc for user %s: %s",
+            user.id, outer_exc
+        )
+
     return reflection_orm
 
 

@@ -21,7 +21,7 @@ This module exposes:
 from __future__ import annotations
 
 import re
-from typing import Optional
+from typing import Optional, List, Dict
 
 
 # --------------------------------------------------------------------------- #
@@ -160,6 +160,9 @@ def build_nova_system_prompt(
     skills: Optional[str] = None,
     interests: Optional[str] = None,
     future_goal: Optional[str] = None,
+    skills_practiced: Optional[List[Dict]] = None,
+    growth_score: Optional[int] = None,
+    level: Optional[int] = None,
     include_signal_instructions: bool = False,
     include_stage_guidance: bool = False,
 ) -> str:
@@ -184,6 +187,9 @@ def build_nova_system_prompt(
         skills: The user's skills (optional).
         interests: The user's interests (optional).
         future_goal: The user's future goal (optional).
+        skills_practiced: List of skills the user has practiced (optional).
+        growth_score: The user's growth score (optional).
+        level: The user's current level (optional).
         include_signal_instructions: If True, append the onboarding
             signal extraction instructions.
         include_stage_guidance: If True, append the per-stage
@@ -204,6 +210,23 @@ def build_nova_system_prompt(
         context_lines.append(f"- Interests: {_sanitize_for_prompt(interests)}")
     if future_goal:
         context_lines.append(f"- Future goal: {_sanitize_for_prompt(future_goal)}")
+
+    # Add skills_practiced if available
+    if skills_practiced:
+        context_lines.append("- Practiced Skills:")
+        for skill in skills_practiced:
+            canonical_key = skill.get("canonical_key", "")
+            title = skill.get("title", "")
+            attempt_count = skill.get("attempt_count", 0)
+            latest_correct = skill.get("latest_correct", False)
+            correct_text = "correct" if latest_correct else "incorrect"
+            context_lines.append(f"  * {canonical_key} ({title}): {attempt_count} attempts, latest {correct_text}")
+
+    # Add growth_score and level if available
+    if growth_score is not None:
+        context_lines.append(f"- Growth score: {_sanitize_for_prompt(str(growth_score))}")
+    if level is not None:
+        context_lines.append(f"- Level: {_sanitize_for_prompt(str(level))}")
 
     if context_lines:
         # Add clear XML-style delimiters to mark user context section

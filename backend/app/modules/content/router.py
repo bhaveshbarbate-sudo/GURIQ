@@ -11,7 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.core.dependencies import get_current_user
+from app.core.dependencies import get_current_user, get_db
 from app.core.rate_limiter import rate_limit_general
 from app.modules.content.persistence import (
     ContentPersistenceError,
@@ -43,11 +43,12 @@ from app.modules.content.schemas import (
     SkillVersionResponse,
 )
 from app.modules.users.models import User
+from app.services.growth import recalc_xp_for_user, update_growth_score_for_user
 
 
 logger = logging.getLogger(__name__)
 
-router = APIRouter(prefix="/content", tags=["content"])
+router = APIRouter(tags=["content"])
 
 
 # ---------------------------------------------------------------------------
@@ -242,6 +243,7 @@ def submit_exercise(
     exercise_identity_id: UUID,
     payload: ExerciseSubmitRequest,
     current_user: User = Depends(get_current_user),
+    session: Session = Depends(get_db),
 ) -> ExerciseSubmitResponse:
     """Submit an exercise answer against an EXACT published version.
     
@@ -262,7 +264,7 @@ def submit_exercise(
     
     try:
         # Get the published version
-        published_version = get_published_exercise(exercise_identity_id)
+        published_version = get_published_exercise(exercise_identity_id, session=session)
         if published_version is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
@@ -303,6 +305,29 @@ def submit_exercise(
             evaluation_result=result.evaluation,
         )
         
+        # Recalculate XP and growth score after evidence creation (best-effort)
+        # If recalc fails, the evidence record is still persisted.
+        try:
+            from app.database.session import SessionLocal
+            session = SessionLocal()
+            try:
+                recalc_xp_for_user(session, current_user)
+                update_growth_score_for_user(session, current_user)
+                session.commit()
+            except Exception as recalc_exc:
+                session.rollback()
+                logger.warning(
+                    "Failed to recalc XP/growth after evidence creation for user %s: %s",
+                    current_user.id, recalc_exc
+                )
+            finally:
+                session.close()
+        except Exception as outer_exc:
+            logger.warning(
+                "Unexpected error during XP recalc for user %s: %s",
+                current_user.id, outer_exc
+            )
+
         return ExerciseSubmitResponse(
             correct=result.correct,
             score=result.score,

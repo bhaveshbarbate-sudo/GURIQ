@@ -357,6 +357,10 @@ class MissionResponse(BaseModel):
         ...,
         description="When the mission was last updated (UTC).",
     )
+    exercise_version_id: Optional[UUID] = Field(
+        None,
+        description="The exact exercise version this mission references. Null for non-exercise missions.",
+    )
 
     model_config = ConfigDict(from_attributes=True)
 
