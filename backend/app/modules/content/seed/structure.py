@@ -122,6 +122,62 @@ CANONICAL_SKILLS: List[Dict[str, Any]] = [
         "prerequisites": ["skill:control_flow"],
         "concepts": ["concept:function_decomposition"],
     },
+    {
+        "canonical_key": "skill:lists_iteration",
+        "title": "Lists and Iteration",
+        "description": "Work with collections of data using lists and iteration patterns.",
+        "prerequisites": ["skill:functions"],
+        "concepts": ["concept:list_operations", "concept:for_loops"],
+    },
+    {
+        "canonical_key": "skill:strings_text",
+        "title": "Strings and Text Processing",
+        "description": "Manipulate and process text data using string methods and formatting.",
+        "prerequisites": ["skill:lists_iteration"],
+        "concepts": ["concept:string_methods", "concept:text_formatting"],
+    },
+    {
+        "canonical_key": "skill:dictionaries",
+        "title": "Dictionaries and Data Structures",
+        "description": "Store and retrieve key-value pairs using dictionaries and nested structures.",
+        "prerequisites": ["skill:strings_text"],
+        "concepts": ["concept:key_value_pairs", "concept:nested_data"],
+    },
+    {
+        "canonical_key": "skill:file_handling",
+        "title": "File Handling",
+        "description": "Read from and write to files for persistent data storage.",
+        "prerequisites": ["skill:dictionaries"],
+        "concepts": ["concept:file_io", "concept:error_handling"],
+    },
+    {
+        "canonical_key": "skill:error_handling",
+        "title": "Error Handling",
+        "description": "Anticipate and manage exceptions using try-except blocks and custom error types.",
+        "prerequisites": ["skill:file_handling"],
+        "concepts": ["concept:exception_types", "concept:try_except"],
+    },
+    {
+        "canonical_key": "skill:oop",
+        "title": "Object-Oriented Programming",
+        "description": "Model real-world entities using classes, objects, inheritance, and polymorphism.",
+        "prerequisites": ["skill:error_handling"],
+        "concepts": ["concept:classes_objects", "concept:inheritance_polymorphism"],
+    },
+    {
+        "canonical_key": "skill:modules_packages",
+        "title": "Modules and Packages",
+        "description": "Organize code into reusable modules and packages for better maintainability.",
+        "prerequisites": ["skill:oop"],
+        "concepts": ["concept:import_export", "concept:package_structure"],
+    },
+    {
+        "canonical_key": "skill:testing_debugging",
+        "title": "Testing and Debugging",
+        "description": "Write tests to verify code behavior and use debugging tools to find issues.",
+        "prerequisites": ["skill:modules_packages"],
+        "concepts": ["concept:unit_testing", "concept:debugging_strategies"],
+    },
 ]
 
 CANONICAL_LESSONS: List[Dict[str, Any]] = [
@@ -152,6 +208,62 @@ CANONICAL_LESSONS: List[Dict[str, Any]] = [
         "description": "Turn a specification into small, composable function units.",
         "skills": ["skill:functions"],
         "concepts": ["concept:function_decomposition"],
+    },
+    {
+        "canonical_key": "lesson:lists_iteration_intro",
+        "title": "Working with Lists",
+        "description": "Learn to create, modify, and iterate over lists for data processing.",
+        "skills": ["skill:lists_iteration"],
+        "concepts": ["concept:list_creation", "concept:list_methods", "concept:list_iteration"],
+    },
+    {
+        "canonical_key": "lesson:strings_text_intro",
+        "title": "String Manipulation Basics",
+        "description": "Introduction to string methods, concatenation, and text formatting.",
+        "skills": ["skill:strings_text"],
+        "concepts": ["concept:string_length", "concept:string_indexing", "concept:string_slicing"],
+    },
+    {
+        "canonical_key": "lesson:dictionaries_intro",
+        "title": "Introduction to Dictionaries",
+        "description": "Learn to create dictionaries, access values, and use common dictionary methods.",
+        "skills": ["skill:dictionaries"],
+        "concepts": ["concept:dict_creation", "concept:dict_access", "concept:dict_methods"],
+    },
+    {
+        "canonical_key": "lesson:file_handling_intro",
+        "title": "File I/O Basics",
+        "description": "Learn to read from and write to files using Python's file handling capabilities.",
+        "skills": ["skill:file_handling"],
+        "concepts": ["concept:file_open", "concept:file_read", "concept:file_write"],
+    },
+    {
+        "canonical_key": "lesson:error_handling_intro",
+        "title": "Handling Exceptions",
+        "description": "Introduction to try-except blocks, catching specific exceptions, and raising custom errors.",
+        "skills": ["skill:error_handling"],
+        "concepts": ["concept:try_except", "concept:specific_exceptions", "concept:custom_errors"],
+    },
+    {
+        "canonical_key": "lesson:oop_intro",
+        "title": "Object-Oriented Programming Basics",
+        "description": "Introduction to classes, objects, methods, and attributes in Python.",
+        "skills": ["skill:oop"],
+        "concepts": ["concept:class_definition", "concept:object_instantiation", "concept:method_definition"],
+    },
+    {
+        "canonical_key": "lesson:modules_packages_intro",
+        "title": "Modules and Packages Introduction",
+        "description": "Learn to organize code into modules and packages for better code organization and reuse.",
+        "skills": ["skill:modules_packages"],
+        "concepts": ["concept:module_creation", "concept:package_creation", "concept:import_statements"],
+    },
+    {
+        "canonical_key": "lesson:testing_debugging_intro",
+        "title": "Testing and Debugging Basics",
+        "description": "Introduction to writing tests and using debugging tools to verify code behavior.",
+        "skills": ["skill:testing_debugging"],
+        "concepts": ["concept:assert_statements", "concept:test_functions", "concept:debugging_tools"],
     },
 ]
 
@@ -203,6 +315,90 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "skills": ["skill:functions"],
         "lesson": "lesson:functions_intro",
     },
+    {
+        "canonical_key": "exercise:lists_iteration_basic",
+        "title": "Basic List Operations",
+        "prompt": "Create a list with the numbers 1, 2, 3, 4, 5 and then print the third element.",
+        "type": "exact_short_answer",
+        "correct_answer": {"value": "3"},
+        "normalization": "trim_case_unicode",
+        "skills": ["skill:lists_iteration"],
+        "lesson": "lesson:lists_iteration_intro",
+    },
+    {
+        "canonical_key": "exercise:string_manipulation",
+        "title": "String Manipulation Practice",
+        "prompt": "Given the string 'hello world', convert it to uppercase.",
+        "type": "exact_short_answer",
+        "correct_answer": {"value": "HELLO WORLD"},
+        "normalization": "trim_case_unicode",
+        "skills": ["skill:strings_text"],
+        "lesson": "lesson:strings_text_intro",
+    },
+    {
+        "canonical_key": "exercise:dictionary_access",
+        "title": "Accessing Dictionary Values",
+        "prompt": "Given the dictionary {'name': 'Alice', 'age': 25}, what is the value for the key 'name'?",
+        "type": "exact_short_answer",
+        "correct_answer": {"value": "Alice"},
+        "normalization": "trim_case_unicode",
+        "skills": ["skill:dictionaries"],
+        "lesson": "lesson:dictionaries_intro",
+    },
+    {
+        "canonical_key": "exercise:file_read_write",
+        "title": "File Read and Write Practice",
+        "prompt": "Write the text 'Hello, File!' to a file named 'output.txt'.",
+        "type": "keyword_criteria",
+        "keywords": ["write", "file", "text"],
+        "mode": "any",
+        "normalization": "trim_case_unicode",
+        "skills": ["skill:file_handling"],
+        "lesson": "lesson:file_handling_intro",
+    },
+    {
+        "canonical_key": "exercise:exception_handling",
+        "title": "Basic Exception Handling",
+        "prompt": "Write a try-except block that catches a ValueError and prints 'Invalid input'.",
+        "type": "keyword_criteria",
+        "keywords": ["try", "except", "ValueError", "print"],
+        "mode": "all",
+        "normalization": "trim_case_unicode",
+        "skills": ["skill:error_handling"],
+        "lesson": "lesson:error_handling_intro",
+    },
+    {
+        "canonical_key": "exercise:class_creation",
+        "title": "Creating a Simple Class",
+        "prompt": "Create a class named 'Person' with an __init__ method that takes name and age parameters.",
+        "type": "keyword_criteria",
+        "keywords": ["class", "Person", "__init__", "self", "name", "age"],
+        "mode": "all",
+        "normalization": "trim_case_unicode",
+        "skills": ["skill:oop"],
+        "lesson": "lesson:oop_intro",
+    },
+    {
+        "canonical_key": "exercise:module_import",
+        "title": "Importing and Using Modules",
+        "prompt": "Import the math module and use it to calculate the square root of 16.",
+        "type": "exact_short_answer",
+        "correct_answer": {"value": "4.0"},
+        "normalization": "trim_case_unicode",
+        "skills": ["skill:modules_packages"],
+        "lesson": "lesson:modules_packages_intro",
+    },
+    {
+        "canonical_key": "exercise:basic_testing",
+        "title": "Writing a Simple Test",
+        "prompt": "Write a test function that checks if 2 + 2 equals 4 using assert.",
+        "type": "keyword_criteria",
+        "keywords": ["def", "test", "assert", "=="],
+        "mode": "all",
+        "normalization": "trim_case_unicode",
+        "skills": ["skill:testing_debugging"],
+        "lesson": "lesson:testing_debugging_intro",
+    },
 ]
 
 
@@ -214,7 +410,7 @@ def _identity_for(session: Session, model, canonical_key: str):
     return session.query(model).filter(model.canonical_key == canonical_key).first()
 
 
-def _ensure_identity(session: Session, model, canonical_key: str, slug: str):
+def _ensure_identity(session: Session, model, canonical_key: str, slug: str, **kwargs):
     """Fetch or create an identity row. Deterministic UUIDv5 so concurrent
     creators collide on the same primary key rather than creating duplicates."""
     existing = _identity_for(session, model, canonical_key)
@@ -225,6 +421,9 @@ def _ensure_identity(session: Session, model, canonical_key: str, slug: str):
 
     identity_id = uuid.uuid5(uuid.NAMESPACE_DNS, f"guriq.content.{canonical_key}")
     identity = model(id=identity_id, canonical_key=canonical_key, slug=slug)
+    # Set any additional attributes provided via kwargs
+    for key, value in kwargs.items():
+        setattr(identity, key, value)
     session.add(identity)
     session.flush()
     return identity, True
@@ -484,9 +683,8 @@ def seed_exercises(session: Session, system_user) -> Dict[str, Any]:
         advisory_lock(session, "exercise", canonical_key)
 
         identity, _ = _ensure_identity(
-            session, ExerciseIdentity, canonical_key, _slugify(spec["title"])
+            session, ExerciseIdentity, canonical_key, _slugify(spec["title"]), exercise_type=spec["type"]
         )
-        identity.exercise_type = spec["type"]
 
         # Resolve lesson identity
         lesson_identity = None
@@ -529,7 +727,7 @@ def seed_exercises(session: Session, system_user) -> Dict[str, Any]:
         if lesson_identity is not None:
             pub_lesson = _published_version(session, LessonVersion, LessonPublication, lesson_identity.id)
             if pub_lesson is not None:
-                lesson_version_ref = str(pub_lesson.id)
+                lesson_version_ref = pub_lesson.id  # Keep as UUID object for the column
                 dependencies = {"skills": skill_version_refs, "lesson_version": pub_lesson.canonical_hash}
             else:
                 dependencies = {"skills": skill_version_refs, "lesson_version": None}

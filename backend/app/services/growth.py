@@ -35,7 +35,7 @@ from app.modules.evaluations.models import (
 from app.modules.evaluations.persistence import (
     get_evaluations_for_attempt,
 )
-from app.modules.content.models import Evidence
+# Evidence is imported locally in recalc_xp_for_user to avoid circular import
 from app.models.user_progress import (
     UserAchievement,
     UserProgress,
@@ -49,6 +49,7 @@ logger = logging.getLogger(__name__)
 XP_PER_MISSION_COMPLETION = 10
 XP_PER_REFLECTION = 5
 XP_PER_EVIDENCE_CORRECT = 15
+XP_PER_LEVEL = 100  # XP required per level
 
 
 class GrowthCalculationError(Exception):
@@ -375,6 +376,7 @@ def recalc_xp_for_user(
     # Using DISTINCT to ensure idempotency - submitting the same exercise correctly multiple times
     # should only award XP once.
     # Portable JSON expression that works on both PostgreSQL and SQLite
+    from app.modules.content.models import Evidence
     evidence_xp = session.execute(
         select(func.count(func.distinct(Evidence.exercise_version_id)))
         .where(
@@ -397,6 +399,8 @@ def recalc_xp_for_user(
 
     if stats.xp != total_xp:
         stats.xp = total_xp
+        # Calculate and set level based on XP
+        stats.level = 1 + (total_xp // XP_PER_LEVEL)
         session.flush()
 
     return mission_xp, reflection_xp, evidence_xp

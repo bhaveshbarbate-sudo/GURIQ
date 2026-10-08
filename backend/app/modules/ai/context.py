@@ -86,6 +86,7 @@ def _load_skills_practiced(session, user_id: int) -> List[Dict]:
             SkillIdentity.canonical_key,
             cast(func.json_extract(SkillVer.content_json, '$.title'), Text).label("title"),
             func.count(Evidence.id).label("attempt_count"),
+            func.sum(cast(func.json_extract(Evidence.evaluation_result, '$.matched'), Integer)).label("correct_count"),
             func.max(cast(func.json_extract(Evidence.evaluation_result, '$.matched'), Boolean)).label("latest_correct"),
         )
         .join(ExerciseSkill, ExerciseSkill.exercise_identity_id == Evidence.exercise_identity_id)
@@ -102,10 +103,18 @@ def _load_skills_practiced(session, user_id: int) -> List[Dict]:
 
     skills_practiced = []
     for row in results:
+        attempt_count = row.attempt_count
+        correct_count = row.correct_count or 0
+        if attempt_count >= 3:
+            proficiency = correct_count / attempt_count
+        else:
+            proficiency = None
         skills_practiced.append({
             "canonical_key": row.canonical_key,
             "title": row.title,
-            "attempt_count": row.attempt_count,
+            "attempt_count": attempt_count,
+            "correct_count": correct_count,
+            "proficiency": proficiency,
             "latest_correct": bool(row.latest_correct),
         })
 
