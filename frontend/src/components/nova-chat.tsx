@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { chatWithNova, regenerateNova } from "@/lib/api";
 import { ChatResponse, Message as MessageType } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Send, Sparkles, Copy, Check, RotateCcw, X } from "lucide-react";
+import { Send, Sparkles, Copy, RotateCcw, X } from "lucide-react";
 import { useEffect, useRef, useState, useCallback } from "react";
 import DOMPurify from "dompurify";
 
@@ -33,6 +33,7 @@ export function NovaChat({
   );
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const abortControllerRef = useRef<AbortController | null>(null);
 
   const scrollToBottom = useCallback(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -49,14 +50,21 @@ export function NovaChat({
     }
   }, [conversationId]);
 
+  // Cleanup in-flight requests on unmount
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     const text = input.trim();
     if (!text || isLoading) return;
 
-    const userMessage: MessageType = { 
-      id: crypto.randomUUID(), 
-      role: "user", 
+    const userMessage: MessageType = {
+      id: crypto.randomUUID(),
+      role: "user",
       content: text,
       created_at: new Date().toISOString(),
     };
@@ -65,12 +73,17 @@ export function NovaChat({
     setError(null);
     setIsLoading(true);
 
+    // Abort any in-flight request before starting a new one
+    abortControllerRef.current?.abort();
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
     try {
-      const response: ChatResponse = await chatWithNova({ 
+      const response: ChatResponse = await chatWithNova({
         message: text,
         conversation_id: currentConversationId || undefined,
-      });
-      
+      }, controller.signal);
+
       // Update conversation ID if this was a new conversation
       if (!currentConversationId && response.conversation_id) {
         setCurrentConversationId(response.conversation_id);
@@ -85,6 +98,10 @@ export function NovaChat({
       };
       setMessages((prev) => [...prev, novaMessage]);
     } catch (err) {
+      // Ignore abort errors - they're expected when user stops/generates new message
+      if (err instanceof DOMException && err.name === 'AbortError') {
+        return;
+      }
       setError(err instanceof Error ? err.message : "Nova is unavailable right now.");
     } finally {
       setIsLoading(false);
@@ -107,23 +124,16 @@ export function NovaChat({
    * Uses dompurify to prevent XSS while allowing basic markdown formatting.
    */
   const formatMessage = (content: string) => {
-    // First escape the content to prevent any existing HTML from being processed
-    const escaped = content
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;")
-      .replace(/'/g, "&#039;")
-      .replace(/\//g, "&#x2F;");
-
-    // Apply safe markdown formatting
-    let formatted = escaped
+    // Apply markdown formatting, then sanitize to prevent XSS.
+    // DOMPurify handles HTML escaping internally, so we skip manual
+    // HTML escaping here — doing so would cause double-escaped output
+    // like &lt;strong&gt; instead of bold formatting.
+    let formatted = content
       .replace(/\*\*(.*?)\*\*/g, "<strong>$1</strong>")
       .replace(/\*(.*?)\*/g, "<em>$1</em>")
       .replace(/`(.*?)`/g, "<code>$1</code>")
       .replace(/\n/g, "<br />");
 
-    // Sanitize the HTML to prevent XSS
     return DOMPurify.sanitize(formatted, {
       ALLOWED_TAGS: ['strong', 'em', 'code', 'br'],
       ALLOWED_ATTR: []
@@ -144,7 +154,7 @@ export function NovaChat({
               </div>
               <p className="text-sm font-medium text-slate-900">Nova is here to help</p>
               <p className="max-w-xs text-xs text-slate-500">
-                Ask about your career, today&#39;s focus, or anything you&#39;re working toward.
+                Ask about your career, today&apos;s focus, or anything you&apos;re working toward.
               </p>
             </div>
           )}
@@ -214,7 +224,7 @@ export function NovaChat({
                         }}
                         className="p-1 rounded text-slate-400 hover:text-slate-600 hover:bg-slate-200 transition-colors"
                         aria-label="Regenerate response"
-                        title="Regenerate Nova&#39;s last response"
+                        title="Regenerate Nova&apos;s last response"
                       >
                         <RotateCcw size={12} />
                       </button>
@@ -239,7 +249,10 @@ export function NovaChat({
                 <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.15s]" />
                 <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500" />
                 <button
-                  onClick={() => setIsLoading(false)}
+                  onClick={() => {
+                    abortControllerRef.current?.abort();
+                    setIsLoading(false);
+                  }}
                   className="ml-2 p-1 rounded text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
                   aria-label="Stop generating"
                   title="Stop"

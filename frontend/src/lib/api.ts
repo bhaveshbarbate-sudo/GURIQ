@@ -272,10 +272,14 @@ export async function getAIHealth(): Promise<AIHealthResponse> {
   return request<AIHealthResponse>("/api/v1/ai/health");
 }
 
-export async function chatWithNova(body: ChatRequest): Promise<ChatResponse> {
+export async function chatWithNova(
+  body: ChatRequest,
+  signal?: AbortSignal
+): Promise<ChatResponse> {
   return request<ChatResponse>("/api/v1/ai/chat", {
     method: "POST",
     body: JSON.stringify(body),
+    signal,
   });
 }
 

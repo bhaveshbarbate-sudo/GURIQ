@@ -15,12 +15,16 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
     }
   }, [status, router]);
 
-  if (status === "loading" || status === "unauthenticated") {
+  if (status === "loading") {
     return (
       <div className="grid min-h-screen place-items-center bg-slate-50/50">
         <LoadingSpinner size="lg" />
       </div>
     );
+  }
+
+  if (status === "unauthenticated") {
+    return null;
   }
 
   return <>{children}</>;
