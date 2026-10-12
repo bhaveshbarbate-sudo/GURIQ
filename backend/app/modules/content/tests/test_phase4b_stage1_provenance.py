@@ -15,6 +15,7 @@ This test module verifies:
 """
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import uuid
@@ -620,37 +621,43 @@ class TestMigrationUpDown:
 
     def test_downgrade_revert_provenance_columns(self):
         """Verify downgrade removes provenance columns but keeps difficulty."""
+        env = dict(os.environ, DATABASE_URL="sqlite:///test_migration_589.db")
         result = subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "589a"],
+            [sys.executable, "-m", "alembic", "-c", "alembic.ini", "upgrade", "589a"],
             capture_output=True,
             text=True,
             cwd=".",
+            env=env,
         )
         assert result.returncode == 0, f"Downgrade failed: {result.stderr}"
 
         # Re-upgrade to 589b
         result = subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            [sys.executable, "-m", "alembic", "-c", "alembic.ini", "upgrade", "head"],
             capture_output=True,
             text=True,
             cwd=".",
+            env=env,
         )
         assert result.returncode == 0, f"Re-upgrade failed: {result.stderr}"
 
     def test_upgrade_adds_columns(self):
         """Verify upgrade adds difficulty_explicitly_set and difficulty_set_at."""
+        env = dict(os.environ, DATABASE_URL="sqlite:///test_migration_589.db")
         # Downgrade to before 589b
         result = subprocess.run(
-            [sys.executable, "-m", "alembic", "downgrade", "base"],
+            [sys.executable, "-m", "alembic", "-c", "alembic.ini", "downgrade", "base"],
             capture_output=True,
             text=True,
             cwd=".",
+            env=env,
         )
         # Re-upgrade
         result = subprocess.run(
-            [sys.executable, "-m", "alembic", "upgrade", "head"],
+            [sys.executable, "-m", "alembic", "-c", "alembic.ini", "upgrade", "head"],
             capture_output=True,
             text=True,
             cwd=".",
+            env=env,
         )
         assert result.returncode == 0, f"Upgrade failed: {result.stderr}"

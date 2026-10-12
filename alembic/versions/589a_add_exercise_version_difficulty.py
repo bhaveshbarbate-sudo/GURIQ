@@ -1,6 +1,6 @@
 """Add difficulty column to ExerciseVersion
 
-Revision ID: 589a_add_exercise_version_difficulty
+Revision ID: 589a_exercise_difficulty
 Revises: 588a4d1677d5
 Create Date: 2026-10-11
 
@@ -10,7 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID
 
 # revision identifiers, used by Alembic.
-revision = "589a_add_exercise_version_difficulty"
+revision = "589a_exercise_difficulty"
 down_revision = "588a4d1677d5"
 branch_labels = None
 depends_on = None
