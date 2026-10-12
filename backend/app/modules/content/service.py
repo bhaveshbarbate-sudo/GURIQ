@@ -32,12 +32,13 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-def calculate_canonical_hash(content: dict[str, Any], dependency_hashes: dict[str, Any]) -> str:
+def calculate_canonical_hash(content: dict[str, Any], dependency_hashes: dict[str, Any], content_type: Optional[str] = None) -> str:
     """Calculate SHA256 canonical hash from content and dependency hashes.
 
     Args:
         content: The canonical content dictionary (already model_dump()'d)
         dependency_hashes: Dictionary of dependency hashes (prerequisites, concepts, etc.)
+        content_type: Optional content type ("exercise", "skill", "lesson")
 
     Returns:
         Hex-encoded SHA256 hash string
@@ -47,6 +48,7 @@ def calculate_canonical_hash(content: dict[str, Any], dependency_hashes: dict[st
         {
             "content": content,
             "dependencies": dependency_hashes,
+            **({"content_type": content_type} if content_type else {}),
         },
         sort_keys=True,
         separators=(",", ":"),
@@ -57,19 +59,21 @@ def calculate_canonical_hash(content: dict[str, Any], dependency_hashes: dict[st
 def calculate_canonical_hash_from_model(
     content_model: Any,
     dependency_hashes: dict[str, Any],
+    content_type: Optional[str] = None,
 ) -> str:
     """Calculate canonical hash from a Pydantic model and dependency hashes.
 
     Args:
         content_model: Pydantic model instance (SkillContent, LessonContent, or ExerciseContent)
         dependency_hashes: Dictionary of dependency hashes
+        content_type: Optional content type ("exercise", "skill", "lesson")
 
     Returns:
         Hex-encoded SHA256 hash string
     """
     # Use model_dump with mode='json' to ensure proper serialization
     content_dict = content_model.model_dump(mode="json")
-    return calculate_canonical_hash(content_dict, dependency_hashes)
+    return calculate_canonical_hash(content_dict, dependency_hashes, content_type)
 
 
 # ---------------------------------------------------------------------------

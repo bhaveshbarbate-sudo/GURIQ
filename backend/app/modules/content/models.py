@@ -356,6 +356,20 @@ class ExerciseVersion(Base):
         index=True,
     )
     dependency_hashes = Column(PG_JSONB, nullable=False, default=dict)
+    difficulty = Column(
+        String(32),
+        nullable=False,
+        default="beginner",
+    )
+    difficulty_explicitly_set = Column(
+        Boolean,
+        nullable=False,
+        default=False,
+    )
+    difficulty_set_at = Column(
+        DateTime,
+        nullable=True,
+    )
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     identity = relationship("ExerciseIdentity", back_populates="versions")
@@ -371,6 +385,11 @@ class ExerciseVersion(Base):
             "exercise_identity_id", "version_number", name="uq_exercise_version_identity_number"
         ),
         Index("ix_exercise_version_identity_created", "exercise_identity_id", "created_at"),
+        Index("ix_exercise_version_difficulty", "difficulty"),
+        CheckConstraint(
+            "difficulty IN ('beginner', 'intermediate', 'advanced')",
+            name="ck_exercise_version_difficulty",
+        ),
     )
 
     def __repr__(self) -> str:

@@ -49,7 +49,7 @@ logger = logging.getLogger(__name__)
 # Canonical hashing
 # ---------------------------------------------------------------------------
 
-def canonical_hash(content: Dict[str, Any], dependencies: Optional[Dict[str, Any]] = None) -> str:
+def canonical_hash(content: Dict[str, Any], dependencies: Optional[Dict[str, Any]] = None, content_type: Optional[str] = None) -> str:
     """Deterministic SHA256 over canonical JSON.
 
     sort_keys=True guarantees identical output for logically identical dicts
@@ -59,6 +59,8 @@ def canonical_hash(content: Dict[str, Any], dependencies: Optional[Dict[str, Any
         "content": content,
         "dependencies": dependencies or {},
     }
+    if content_type:
+        payload["content_type"] = content_type
     encoded = json.dumps(payload, sort_keys=True, default=str)
     return hashlib.sha256(encoded.encode("utf-8")).hexdigest()
 
@@ -282,6 +284,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "correct_answer": {"indices": [0]},
         "skills": ["skill:variables_data_types"],
         "lesson": "lesson:variables_data_types_intro",
+        "difficulty": "beginner",
     },
     {
         "canonical_key": "exercise:expressions_operators_precedence",
@@ -292,6 +295,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:expressions_operators"],
         "lesson": "lesson:expressions_operators_intro",
+        "difficulty": "beginner",
     },
     {
         "canonical_key": "exercise:control_flow_keywords",
@@ -303,6 +307,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:control_flow"],
         "lesson": "lesson:control_flow_intro",
+        "difficulty": "beginner",
     },
     {
         "canonical_key": "exercise:functions_decomposition_keywords",
@@ -314,6 +319,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:functions"],
         "lesson": "lesson:functions_intro",
+        "difficulty": "intermediate",
     },
     {
         "canonical_key": "exercise:lists_iteration_basic",
@@ -324,6 +330,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:lists_iteration"],
         "lesson": "lesson:lists_iteration_intro",
+        "difficulty": "intermediate",
     },
     {
         "canonical_key": "exercise:string_manipulation",
@@ -334,6 +341,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:strings_text"],
         "lesson": "lesson:strings_text_intro",
+        "difficulty": "intermediate",
     },
     {
         "canonical_key": "exercise:dictionary_access",
@@ -344,6 +352,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:dictionaries"],
         "lesson": "lesson:dictionaries_intro",
+        "difficulty": "intermediate",
     },
     {
         "canonical_key": "exercise:file_read_write",
@@ -355,6 +364,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:file_handling"],
         "lesson": "lesson:file_handling_intro",
+        "difficulty": "intermediate",
     },
     {
         "canonical_key": "exercise:exception_handling",
@@ -366,6 +376,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:error_handling"],
         "lesson": "lesson:error_handling_intro",
+        "difficulty": "advanced",
     },
     {
         "canonical_key": "exercise:class_creation",
@@ -377,6 +388,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:oop"],
         "lesson": "lesson:oop_intro",
+        "difficulty": "advanced",
     },
     {
         "canonical_key": "exercise:module_import",
@@ -387,6 +399,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:modules_packages"],
         "lesson": "lesson:modules_packages_intro",
+        "difficulty": "advanced",
     },
     {
         "canonical_key": "exercise:basic_testing",
@@ -398,6 +411,7 @@ CANONICAL_EXERCISES: List[Dict[str, Any]] = [
         "normalization": "trim_case_unicode",
         "skills": ["skill:testing_debugging"],
         "lesson": "lesson:testing_debugging_intro",
+        "difficulty": "advanced",
     },
 ]
 
@@ -501,7 +515,7 @@ def seed_skills(session: Session, system_user) -> Dict[str, Any]:
                     prereq_hashes[prereq_key] = latest.canonical_hash
 
         dependencies = {"prerequisites": prereq_hashes}
-        new_hash = canonical_hash(content_json, dependencies)
+        new_hash = canonical_hash(content_json, dependencies, content_type="skill")
 
         latest = _latest_version(session, SkillVersion, "skill_identity_id", identity.id)
         if latest is not None and latest.canonical_hash == new_hash:
@@ -620,7 +634,7 @@ def seed_lessons(session: Session, system_user) -> Dict[str, Any]:
                 })
 
         dependencies = {"skills": skill_version_refs}
-        new_hash = canonical_hash(content_json, dependencies)
+        new_hash = canonical_hash(content_json, dependencies, content_type="lesson")
 
         latest = _latest_version(session, LessonVersion, "lesson_identity_id", identity.id)
         if latest is not None and latest.canonical_hash == new_hash:
@@ -694,6 +708,9 @@ def seed_exercises(session: Session, system_user) -> Dict[str, Any]:
             if lesson_identity is not None:
                 identity.lesson_identity_id = lesson_identity.id
 
+        # Difficulty is required in the spec - no default
+        if "difficulty" not in spec:
+            raise ValueError("missing required 'difficulty' field in exercise spec")
         content = ExerciseContent(
             prompt=spec["prompt"],
             type=spec["type"],
@@ -704,6 +721,7 @@ def seed_exercises(session: Session, system_user) -> Dict[str, Any]:
             mode=spec.get("mode"),
             skills=spec.get("skills", []),
             lesson=lesson_key,
+            difficulty=spec["difficulty"],
         )
         content_json = content.model_dump()
 
@@ -754,6 +772,9 @@ def seed_exercises(session: Session, system_user) -> Dict[str, Any]:
             skill_version_refs=skill_version_refs,
             lesson_version_ref=lesson_version_ref,
             dependency_hashes=dependencies,
+            difficulty=spec.get("difficulty", "beginner"),
+            difficulty_explicitly_set=True,
+            difficulty_set_at=datetime.utcnow(),
         )
         session.add(version)
 

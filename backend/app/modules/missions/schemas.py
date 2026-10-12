@@ -46,6 +46,7 @@ from __future__ import annotations
 
 from datetime import date as date_cls, datetime
 from typing import List, Optional
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
@@ -83,21 +84,18 @@ MAX_REFLECTION_LEN = 4000
 # Mission
 # ---------------------------------------------------------------------------
 
-class Mission(BaseModel):
+class MissionLLMOutput(BaseModel):
     """
-    A single validated daily mission.
+    Schema for LLM mission output parsing.
 
-    Fields:
-    - milestone_index: 1-based index of the milestone within the
-      roadmap that this mission was generated from.
-    - mission_type:    One of 'learn', 'practice', 'build',
-                       'reflect', 'progress_update'.
-    - difficulty:      One of 'beginner', 'intermediate', 'advanced'.
-    - title:           Short, human-readable mission title.
-    - description:     Short paragraph describing what the user
-                       should do.
-    - rationale:       Short explanation of WHY this mission was
-                       generated (which milestone it advances).
+    This is the ONLY schema that parses raw AI output. It does NOT
+    include any internal/server-assigned fields (exercise_version_id,
+    roadmap_id, milestone_index from DB, etc.).
+
+    The LLM is allowed to produce exactly these fields:
+    - milestone_index, mission_type, difficulty, title, description, rationale
+
+    Any other field in the AI reply is silently dropped by the parser.
     """
 
     milestone_index: int = Field(
@@ -135,6 +133,54 @@ class Mission(BaseModel):
         min_length=MIN_RATIONALE_LEN,
         max_length=MAX_RATIONALE_LEN,
         description="Short explanation of why this mission was generated.",
+    )
+
+    @field_validator("mission_type")
+    @classmethod
+    def _validate_mission_type(cls, v: str) -> str:
+        from app.modules.missions.models import _VALID_MISSION_TYPES
+        s = v.strip()
+        if s not in _VALID_MISSION_TYPES:
+            raise ValueError(
+                f"mission_type must be one of {sorted(_VALID_MISSION_TYPES)}."
+            )
+        return s
+
+    @field_validator("difficulty")
+    @classmethod
+    def _validate_difficulty(cls, v: str) -> str:
+        from app.modules.missions.models import _VALID_DIFFICULTIES
+        s = v.strip()
+        if s not in _VALID_DIFFICULTIES:
+            raise ValueError(
+                f"difficulty must be one of {sorted(_VALID_DIFFICULTIES)}."
+            )
+        return s
+
+    @field_validator("title", "description", "rationale")
+    @classmethod
+    def _strip_and_require_nonempty(cls, v: str) -> str:
+        if not isinstance(v, str):
+            raise ValueError("must be a string.")
+        s = v.strip()
+        if not s:
+            raise ValueError("must not be empty or whitespace-only.")
+        return s
+
+
+class Mission(MissionLLMOutput):
+    """
+    Internal validated mission representation.
+
+    Extends MissionLLMOutput with server-assigned fields.
+    exercise_version_id is set by the integration layer after selector
+    resolution and is NEVER populated from LLM output.
+    """
+
+    # Internal field: server-assigned, never from LLM
+    exercise_version_id: Optional[UUID] = Field(
+        default=None,
+        description="Internal: exact ExerciseVersion ID this mission pins to.",
     )
 
     @field_validator("mission_type")
@@ -580,6 +626,16 @@ class MissionReflectionResponse(BaseModel):
         ...,
         description="The persisted Reflection.",
     )
+
+
+# Resolve forward references for UUID types
+MissionResponse.model_rebuild()
+MissionCreateResponse.model_rebuild()
+MissionsTodayResponse.model_rebuild()
+MissionAttemptResponse.model_rebuild()
+ReflectionResponse.model_rebuild()
+MissionCompleteResponse.model_rebuild()
+MissionReflectionResponse.model_rebuild()
 
 
 __all__ = [

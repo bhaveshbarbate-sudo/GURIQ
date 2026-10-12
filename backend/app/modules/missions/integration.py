@@ -98,7 +98,15 @@ from __future__ import annotations
 
 import logging
 from typing import List, Optional, Tuple
+from uuid import UUID
 
+from app.database.session import SessionLocal
+from app.modules.content.models import (
+    ExerciseIdentity,
+    ExercisePublication,
+    ExerciseSkill,
+    ExerciseVersion,
+)
 from app.modules.evaluations.integration import (
     trigger_attempt_evaluation_for_user,
     trigger_reflection_evaluation_for_user,
@@ -117,7 +125,13 @@ from app.modules.missions.persistence import (
     get_reflection_by_id_for_user as _persistence_get_reflection,
     get_todays_missions_for_user as _persistence_get_todays,
 )
+from app.modules.missions.schemas import Mission as MissionSchema
 from app.modules.missions.schemas import Reflection as ReflectionSchema
+from app.modules.missions.selector import (
+    ExerciseResult,
+    SelectionResult,
+    select_next,
+)
 from app.modules.missions.service import (
     MissionError,
     MissionProviderError,
@@ -264,18 +278,22 @@ def generate_and_persist_missions_for_user(
            roadmap via `get_roadmap_for_user`. If the user has no
            active roadmap, raise `MissionNotFoundError` WITHOUT
            calling the AI provider. This is the ownership boundary.
-        2. Convert the ORM row to a validated RoadmapSchema (so the
-           schema can be passed to `generate_missions`).
-        3. Call `generate_missions(user, active_roadmap)` to produce
-           a validated `MissionGenerationResult`. This step loads
-           the user's Profile, calls the AI provider, and validates
-           the AI output defensively (Pydantic).
-        4. If generation fails for any reason, re-raise the original
+        2. Convert the ORM row to a validated RoadmapSchema.
+        3. Call the selector to obtain the canonical ExerciseVersion
+           and target skill. If no eligible target/exercise exists,
+           return an empty mission set (generated=False).
+        4. Call `generate_missions(user, active_roadmap)` to produce
+           a validated `MissionGenerationResult` (presentation only).
+        5. Enrich the generated missions with server-assigned
+           exercise_version_id and canonical difficulty from the
+           selector result. Validate the selected version before
+           persistence.
+        6. If generation fails for any reason, re-raise the original
            domain error. Persistence is NEVER called.
-        5. If generation succeeds, call `create_missions_for_user`
-           with the validated missions and the active roadmap id.
+        7. If generation succeeds, call `create_missions_for_user`
+           with the enriched missions and the active roadmap id.
            This step is fully transactional (no partial writes).
-        6. Return a tuple of (persisted_missions, provider, model)
+        8. Return a tuple of (persisted_missions, provider, model)
            so the router can build the API response without
            re-querying the DB.
 
@@ -327,14 +345,107 @@ def generate_and_persist_missions_for_user(
     # Step 2: Convert the ORM row to a validated RoadmapSchema.
     active_roadmap = _roadmap_orm_to_schema(current_orm)
 
-    # Step 3: Produce the validated mission set.
+    # Step 3: Call the selector to obtain canonical ExerciseVersion.
+    # This runs in a new session scoped to the authenticated user.
+    selector_session = SessionLocal()
+    try:
+        from app.database.context import set_user_context
+        set_user_context(selector_session, user.id)
+
+        selection: SelectionResult = select_next(
+            user=user,
+            session=selector_session,
+            preferred_difficulty=None,  # let selector choose based on proficiency
+        )
+
+        # If no eligible target or exercise, return controlled empty result
+        if selection.target_skill.is_no_target or selection.exercise.is_no_exercise:
+            logger.info(
+                "No eligible target skill or exercise for user %s: %s / %s",
+                user.id,
+                selection.target_skill.reason,
+                selection.exercise.reason,
+            )
+            return [], str(None), str(None)
+
+        selected_version_id = selection.exercise.exercise_version_id
+        selected_difficulty = selection.difficulty_chosen
+        target_skill_id = selection.target_skill.skill_identity_id
+    finally:
+        selector_session.close()
+
+    # Step 4: Validate the selected ExerciseVersion before LLM generation.
+    # Use a fresh session for validation to avoid transaction contamination.
+    validation_session = SessionLocal()
+    try:
+        from app.database.context import set_user_context
+        set_user_context(validation_session, user.id)
+
+        selected_version = validation_session.query(ExerciseVersion).filter(
+            ExerciseVersion.id == selected_version_id
+        ).first()
+
+        if selected_version is None:
+            raise MissionValidationError("Selected exercise version not found.")
+
+        # Check publication status
+        publication = validation_session.query(ExercisePublication).filter(
+            ExercisePublication.exercise_identity_id == selected_version.exercise_identity_id,
+            ExercisePublication.status == "ACTIVE",
+            ExercisePublication.exercise_version_id == selected_version.id,
+        ).first()
+        if publication is None:
+            raise MissionValidationError("Selected exercise version is not published.")
+
+        # Check explicit difficulty provenance
+        if not selected_version.difficulty_explicitly_set:
+            raise MissionValidationError("Selected exercise version lacks explicit difficulty provenance.")
+
+        # Check difficulty is valid
+        if selected_version.difficulty not in ("beginner", "intermediate", "advanced"):
+            raise MissionValidationError("Selected exercise version has invalid difficulty.")
+
+        # Check target skill mapping
+        skill_mapping = validation_session.query(ExerciseSkill).filter(
+            ExerciseSkill.exercise_identity_id == selected_version.exercise_identity_id,
+            ExerciseSkill.skill_identity_id == target_skill_id,
+        ).first()
+        if skill_mapping is None:
+            raise MissionValidationError("Selected exercise does not map to the target skill.")
+
+        # Verify difficulty matches selector's chosen difficulty
+        if selected_version.difficulty != selected_difficulty:
+            logger.warning(
+                "Selector difficulty %s does not match version difficulty %s; "
+                "using version's canonical difficulty",
+                selected_difficulty, selected_version.difficulty
+            )
+            # Use the version's actual difficulty as canonical
+            selected_difficulty = selected_version.difficulty
+
+    finally:
+        validation_session.close()
+
+    # Step 5: Generate mission presentation via LLM.
     # If this raises, persistence is NEVER called.
     result = generate_missions(
         user=user,
         active_roadmap=active_roadmap,
     )
 
-    # Step 4: Persist the validated missions.
+    # Step 6: Enrich missions with server-assigned exercise_version_id and
+    # canonical difficulty. Only exercise-type missions get pinned.
+    EXERCISE_MISSION_TYPES = {"learn", "practice", "build"}
+    for mission in result.missions:
+        if mission.mission_type in EXERCISE_MISSION_TYPES:
+            mission.exercise_version_id = selected_version_id
+            # Override any LLM-generated difficulty with canonical difficulty
+            mission.difficulty = selected_difficulty
+        else:
+            # Non-exercise missions remain unpinned
+            mission.exercise_version_id = None
+
+    # Step 7: Persist the validated missions.
     # The persistence layer is already transactional. Any failure is
     # translated to MissionPersistenceError with a safe message.
     persisted = create_missions_for_user(
@@ -344,7 +455,7 @@ def generate_and_persist_missions_for_user(
         mission_date=None,  # defaults to today (UTC)
     )
 
-    # Step 5: Return the persisted missions and provider metadata.
+    # Step 8: Return the persisted missions and provider metadata.
     return persisted, str(result.provider), str(result.model)
 
 

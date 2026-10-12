@@ -82,6 +82,7 @@ def exercise_content() -> ExerciseContent:
         normalization="trim_case_unicode",
         skills=[],
         lesson=None,
+        difficulty="beginner",
     )
 
 
@@ -98,6 +99,7 @@ def mc_exercise_content() -> ExerciseContent:
         correct_answer={"indices": [1]},
         skills=[],
         lesson=None,
+        difficulty="beginner",
     )
 
 
@@ -111,6 +113,7 @@ def keyword_exercise_content() -> ExerciseContent:
         normalization="trim_case_unicode",
         skills=[],
         lesson=None,
+        difficulty="advanced",
     )
 
 

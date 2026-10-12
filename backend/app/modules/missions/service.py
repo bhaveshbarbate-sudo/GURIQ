@@ -78,6 +78,7 @@ from app.modules.missions.schemas import (
     MIN_RATIONALE_LEN,
     MIN_TITLE_LEN,
     Mission,
+    MissionLLMOutput,
     MissionGenerationResult,
 )
 from app.modules.roadmap.schemas import Roadmap as RoadmapSchema
@@ -305,6 +306,11 @@ def _build_missions_from_payload(payload: Dict[str, Any]) -> List[Mission]:
 
     Raises:
         MissionValidationError: If any field fails validation.
+
+    NOTE: This parses into MissionLLMOutput first (LLM-only schema),
+    then converts to Mission. exercise_version_id is intentionally
+    NOT parsed from LLM output - it will be set server-side by the
+    integration layer after selector resolution.
     """
     raw_missions = payload.get("missions")
     mission_payloads = _parse_missions_payload(raw_missions)
@@ -334,16 +340,17 @@ def _build_missions_from_payload(payload: Dict[str, Any]) -> List[Mission]:
                 "AI output contains a mission with missing or invalid fields."
             )
 
-        missions.append(
-            Mission(
-                milestone_index=milestone_index,
-                mission_type=mission_type,
-                difficulty=difficulty,
-                title=title,
-                description=description,
-                rationale=rationale,
-            )
+        # Parse into LLM-output schema first to enforce allowlist
+        llm_mission = MissionLLMOutput(
+            milestone_index=milestone_index,
+            mission_type=mission_type,
+            difficulty=difficulty,
+            title=title,
+            description=description,
+            rationale=rationale,
         )
+        # Convert to internal Mission (adds exercise_version_id=None by default)
+        missions.append(Mission(**llm_mission.model_dump()))
 
     return missions
 

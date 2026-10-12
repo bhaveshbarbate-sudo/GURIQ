@@ -107,6 +107,12 @@ def _mission_to_response(mission_orm: Mission) -> MissionResponse:
     internal `user_id`, `roadmap_id`, `milestone_index`, and
     `metadata_json` fields are NEVER serialized.
 
+    The persisted, server-assigned `exercise_version_id` is forwarded
+    verbatim. It is read ONLY from the Mission ORM row, so it can never
+    originate from a client-supplied or LLM-supplied value: the
+    integration layer is the sole writer of that column. Legacy missions
+    whose identifier is NULL serialize as `null`.
+
     Args:
         mission_orm: The persisted Mission ORM object.
 
@@ -122,6 +128,7 @@ def _mission_to_response(mission_orm: Mission) -> MissionResponse:
         description=str(mission_orm.description),
         rationale=str(mission_orm.rationale or ""),
         is_completed=bool(mission_orm.is_completed),
+        exercise_version_id=mission_orm.exercise_version_id,
         created_at=mission_orm.created_at,
         updated_at=mission_orm.updated_at,
     )

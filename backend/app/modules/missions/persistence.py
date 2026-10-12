@@ -261,6 +261,7 @@ def create_missions_for_user(
                 rationale=str(m.rationale),
                 metadata_json={},
                 is_completed=False,
+                exercise_version_id=m.exercise_version_id,
             )
             session.add(row)
             new_missions.append(row)

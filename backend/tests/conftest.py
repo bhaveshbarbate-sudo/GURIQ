@@ -37,6 +37,15 @@ _test_engine = create_engine(
     poolclass=StaticPool,
 )
 
+# Enable foreign key constraints for SQLite
+from sqlalchemy import event
+
+@event.listens_for(_test_engine, "connect")
+def set_sqlite_pragma(dbapi_connection, connection_record):
+    cursor = dbapi_connection.cursor()
+    cursor.execute("PRAGMA foreign_keys=ON")
+    cursor.close()
+
 # Patch the connection engine BEFORE importing any app modules
 from app.database import connection
 connection.engine = _test_engine
@@ -112,6 +121,9 @@ with _test_engine.connect() as conn:
             skill_version_refs TEXT NOT NULL DEFAULT '[]',
             lesson_version_ref TEXT,
             dependency_hashes TEXT NOT NULL DEFAULT '{}',
+            difficulty TEXT NOT NULL DEFAULT 'beginner',
+            difficulty_explicitly_set INTEGER NOT NULL DEFAULT 0,
+            difficulty_set_at DATETIME,
             created_at DATETIME NOT NULL
         )""",
         """CREATE TABLE IF NOT EXISTS skill_publication (

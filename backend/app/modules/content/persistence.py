@@ -819,7 +819,7 @@ def create_exercise_version(
         )
 
         # Calculate canonical hash
-        canonical_hash = calculate_canonical_hash_from_model(exercise_content, dependency_hashes)
+        canonical_hash = calculate_canonical_hash_from_model(exercise_content, dependency_hashes, content_type="exercise")
 
         # Check if this hash already exists as latest version
         latest = session.query(ExerciseVersion).filter(
@@ -903,6 +903,9 @@ def create_exercise_version(
             skill_version_refs=skill_version_refs,
             lesson_version_ref=lesson_version_ref,
             dependency_hashes=dependency_hashes,
+            difficulty=exercise_content.difficulty,
+            difficulty_explicitly_set=True,
+            difficulty_set_at=datetime.utcnow(),
         )
         session.add(new_version)
 

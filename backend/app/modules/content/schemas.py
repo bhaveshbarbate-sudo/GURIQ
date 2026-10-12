@@ -9,7 +9,7 @@ from datetime import datetime
 from typing import Any, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 
 # ---------------------------------------------------------------------------
@@ -235,6 +235,15 @@ class ExerciseContent(_BaseSchema):
     mode: Optional[str] = None  # for keyword_criteria: "all" | "any" | "weighted"
     skills: list[str] = Field(default_factory=list)  # canonical_keys of skills
     lesson: Optional[str] = None  # canonical_key of lesson
+    difficulty: str = Field(..., description="difficulty tier for adaptive selection")
+
+    @field_validator("difficulty")
+    @classmethod
+    def _validate_difficulty(cls, v: str) -> str:
+        s = v.strip().lower()
+        if s not in ("beginner", "intermediate", "advanced"):
+            raise ValueError(f"difficulty must be one of beginner, intermediate, advanced; got {v}")
+        return s
 
 
 # ---------------------------------------------------------------------------

@@ -114,6 +114,9 @@ with _test_engine.connect() as conn:
             skill_version_refs TEXT NOT NULL DEFAULT '[]',
             lesson_version_ref TEXT,
             dependency_hashes TEXT NOT NULL DEFAULT '{}',
+            difficulty TEXT NOT NULL DEFAULT 'beginner',
+            difficulty_explicitly_set INTEGER NOT NULL DEFAULT 0,
+            difficulty_set_at DATETIME,
             created_at DATETIME NOT NULL
         )""",
     ]
