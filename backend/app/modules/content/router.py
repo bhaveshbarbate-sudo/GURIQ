@@ -19,6 +19,7 @@ from app.modules.content.persistence import (
     LessonNotFoundError,
     SkillNotFoundError,
     create_evidence,
+    get_evidence_by_version as get_evidence_by_version_fn,
     get_published_exercise,
     get_published_lesson,
     get_published_skill,
@@ -390,7 +391,7 @@ def get_evidence_by_version(
 ) -> EvidenceResponse:
     """Get evidence for a specific exercise version by the current user."""
     try:
-        evidence = get_evidence_by_version(current_user, exercise_version_id)
+        evidence = get_evidence_by_version_fn(current_user, exercise_version_id)
         if evidence is None:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
