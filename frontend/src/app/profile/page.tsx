@@ -1,13 +1,14 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { GrowthScoreCard } from "@/components/ui/GrowthScoreCard";
 import { Input } from "@/components/ui/input";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { Textarea } from "@/components/ui/textarea";
 import { ProtectedRoute } from "@/components/protected-route";
-import { getProfile, updateProfile } from "@/lib/api";
+import { getProfile, getUserProgress, updateProfile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { ProfileResponse, ProfileUpdate } from "@/lib/types";
+import { ProfileResponse, ProfileUpdate, UserProgressResponse } from "@/lib/types";
 import { getInitials } from "@/lib/utils";
 import { LogOut, Save, User } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -23,6 +24,7 @@ export default function ProfilePage() {
 function Profile() {
   const { user, logout } = useAuth();
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
+  const [progressData, setProgressData] = useState<UserProgressResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -31,20 +33,32 @@ function Profile() {
   async function load() {
     setLoading(true);
     try {
-      const data = await getProfile();
-      setProfile(data);
+      const [profileData, progressData] = await Promise.all([
+        getProfile(),
+        getUserProgress()
+      ]);
+      setProfile(profileData);
+      setProgressData(progressData);
       setForm({
-        name: data.name,
-        age: data.age,
-        skills: data.skills,
-        interests: data.interests,
-        future_goal: data.future_goal,
+        name: profileData.name,
+        age: profileData.age,
+        skills: profileData.skills,
+        interests: profileData.interests,
+        future_goal: profileData.future_goal,
       });
     } catch (err: any) {
       // 404 means no profile exists yet - create a default one
       if (err.status === 404) {
         const newProfile = await updateProfile({ name: user?.email.split("@")[0] || "Explorer" });
         setProfile(newProfile);
+        setProgressData({
+          id: null,
+          growth_score: 0,
+          xp: 0,
+          level: 1,
+          current_streak: 0,
+          longest_streak: 0,
+        });
         setForm({
           name: newProfile.name,
           age: newProfile.age,
@@ -97,6 +111,16 @@ function Profile() {
           Log out
         </Button>
       </header>
+
+      {progressData && (
+        <div className="mt-8">
+          <GrowthScoreCard
+            score={progressData.growth_score}
+            level={progressData.level}
+            streak={progressData.current_streak}
+          />
+        </div>
+      )}
 
       <div className="qm-surface p-6">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">

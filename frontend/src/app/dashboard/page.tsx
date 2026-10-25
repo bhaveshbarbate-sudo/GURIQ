@@ -3,7 +3,7 @@
 import { ProtectedRoute } from "@/components/protected-route";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ErrorState } from "@/components/ui/error-state";
-import { getProfile, getRoadmap, getTodaysMissions, getUserProgress } from "@/lib/api";
+import { getProfile, getRoadmap, getTodaysMissions, getUserProgress, getUserAchievements } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   MissionResponse,
@@ -11,6 +11,7 @@ import {
   ProfileResponse,
   RoadmapResponse,
   UserProgressResponse,
+  UserAchievementResponse,
 } from "@/lib/types";
 import { formatDate, getInitials } from "@/lib/utils";
 import {
@@ -39,6 +40,7 @@ function Dashboard() {
   const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
   const [missions, setMissions] = useState<MissionsTodayResponse | null>(null);
   const [progress, setProgress] = useState<UserProgressResponse | null>(null);
+  const [achievements, setAchievements] = useState<UserAchievementResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -46,18 +48,20 @@ function Dashboard() {
     setLoading(true);
     setError(null);
     try {
-      const [p, r, m, pr] = await Promise.all([
+      const [p, r, m, pr, a] = await Promise.all([
         getProfile().catch(() => null),
         getRoadmap().catch(() => null),
         getTodaysMissions().catch(() => null),
         // P0.5: progress is NOT silently swallowed. If it fails we must show
         // an honest "unavailable" state rather than invented numbers.
         getUserProgress(),
+        getUserAchievements(),
       ]);
       setProfile(p);
       setRoadmap(r);
       setMissions(m);
       setProgress(pr);
+      setAchievements(a);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not load dashboard.");
     } finally {
@@ -99,6 +103,8 @@ function Dashboard() {
 
   // Calculate completion percentage for secondary
   const completionPercentage = totalMissions > 0 ? Math.round((completedMissions / totalMissions) * 100) : 0;
+
+  const unlockedCount = achievements?.unlocked ? Object.keys(achievements.unlocked).length : 0;
 
   return (
     <div className="min-h-[calc(100vh-288px)] bg-[#F4F6F2] p-6 space-y-8">
@@ -277,9 +283,17 @@ function Dashboard() {
               <p className="text-xs text-[#101713]/40 tracking-wider font-mono tabular-nums">
                 RECENT ACHIEVEMENTS
               </p>
-              <p className="text-xl font-semibold text-[#101713] tracking-tight tabular-nums">
-                —
-              </p>
+              {achievements === null ? (
+                <p className="text-sm text-[#101713]/60 italic">Loading…</p>
+              ) : unlockedCount > 0 ? (
+                <p className="text-xl font-semibold text-[#101713] tracking-tight tabular-nums">
+                  {unlockedCount}
+                </p>
+              ) : (
+                <p className="text-sm text-[#101713]/60">
+                  No achievements yet
+                </p>
+              )}
             </div>
           </div>
           {/* Completion percentage */}

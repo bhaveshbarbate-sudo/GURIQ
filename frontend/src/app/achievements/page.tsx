@@ -1,20 +1,14 @@
 "use client";
 
-import { ProgressBar } from "@/components/ui/progress-bar";
 import { ProtectedRoute } from "@/components/protected-route";
-import { getRoadmap, getTodaysMissions } from "@/lib/api";
-import { RoadmapResponse } from "@/lib/types";
-import { normalizePercent } from "@/lib/utils";
-import { Award, Compass, ListTodo } from "lucide-react";
+import { LoadingSpinner } from "@/components/ui/loading-spinner";
+import { ErrorState } from "@/components/ui/error-state";
+import { getUserAchievements } from "@/lib/api";
+import { UserAchievementResponse } from "@/lib/types";
+import { Award, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
-/**
- * Achievements / badges are NOT yet exposed by the backend, so this page does
- * not fabricate any achievement data. It shows real progress signals that do
- * exist (missions, roadmap) plus a clearly-marked coming-soon state, and the
- * UI is structured so badges can be wired in later.
- */
 export default function AchievementsPage() {
   return (
     <ProtectedRoute>
@@ -24,92 +18,108 @@ export default function AchievementsPage() {
 }
 
 function Achievements() {
-  const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
-  const [missionStats, setMissionStats] = useState({ done: 0, total: 0 });
+  const [achievements, setAchievements] = useState<UserAchievementResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  async function load() {
+    setLoading(true);
+    setError(null);
+    try {
+      const data = await getUserAchievements();
+      setAchievements(data);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not load achievements.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
   useEffect(() => {
-    Promise.all([getRoadmap().catch(() => null), getTodaysMissions().catch(() => null)]).then(
-      ([r, m]) => {
-        setRoadmap(r);
-        setMissionStats({
-          done: m?.missions.filter((mm) => mm.is_completed).length ?? 0,
-          total: m?.missions.length ?? 0,
-        });
-        setLoading(false);
-      }
-    );
+    load();
   }, []);
 
+  if (loading) {
+    return (
+      <div className="min-h-[calc(100vh-288px)] flex items-center justify-center bg-[#F4F6F2]">
+        <LoadingSpinner size="lg" label="Loading achievements…" />
+      </div>
+    );
+  }
+
+  if (error) {
+    return <ErrorState title="Achievements unavailable" message={error} onRetry={load} />;
+  }
+
+  const unlockedCount = Object.keys(achievements?.unlocked ?? {}).length;
+
   return (
-    <div className="space-y-6">
-      <header>
-        <h1 className="font-display text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Achievements
-        </h1>
-        <p className="text-sm text-slate-500">Milestones that mark your growth journey.</p>
+    <div className="min-h-[calc(100vh-288px)] bg-[#F4F6F2] p-6 space-y-8">
+      <header className="flex items-center justify-between">
+        <div>
+          <h1 className="text-4xl font-bold tracking-tight text-[#101713] sm:text-5xl">
+            Achievements
+          </h1>
+          <p className="text-sm text-[#101713]/60">Your earned recognition and milestones</p>
+        </div>
+        <Link
+          href="/profile"
+          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-[#087A63] bg-[#087A63]/10 hover:bg-[#087A63]/20 transition-colors"
+        >
+          <Award size={18} />
+          View Profile
+          <ArrowRight size={14} className="ml-2" />
+        </Link>
       </header>
 
-      <section aria-label="Achievements coming soon" className="qm-surface">
-        <div className="flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
-          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-mist">
-            <Award size={26} className="text-guriq" />
-          </div>
-          <div className="space-y-2">
-            <h2 className="font-display text-lg font-semibold text-slate-900">
-              Achievements are coming soon
+      {unlockedCount > 0 ? (
+        <section>
+          <div className="mb-4">
+            <h2 className="text-2xl font-semibold text-[#101713] tracking-tight">
+              Your Achievements ({unlockedCount})
             </h2>
-            <p className="text-sm text-slate-500">
-              GURIQ will recognize your consistency here — mission streaks, roadmap
-              milestones, and reflection quality. This system is on the roadmap and
-              will light up as it ships.
-            </p>
           </div>
-          <span className="inline-flex items-center rounded-full border border-emerald-200/70 bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-700">
-            On the roadmap
-          </span>
-        </div>
-      </section>
-
-      {!loading && (
-        <section aria-label="Current progress signals">
-          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wider text-slate-500">
-            In the meantime — real progress so far
-          </h2>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Link href="/missions" className="group block">
-              <div className="qm-surface p-5 transition-shadow duration-200 group-hover:shadow-[0_6px_16px_rgba(16,23,19,0.1)]">
-                <div className="mb-3 flex items-center gap-2 text-sm font-medium text-slate-900">
-                  <ListTodo size={16} className="text-emerald-600" />
-                  Today&apos;s missions
+          <div className="grid gap-4">
+            {Object.entries(achievements?.unlocked ?? {}).map(([key, value]) => (
+              <div key={key} className="rounded-xl bg-white border border-[#101713]/10 p-4">
+                <div className="flex items-start gap-4">
+                  <div className="flex-shrink-0">
+                    <Award size={24} className="text-emerald-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-[#101713] mb-1">
+                      {key.replace("_", " ").replace(/\b\w/g, c => c.toUpperCase())}
+                    </h3>
+                    <p className="text-sm text-[#101713]/60 line-clamp-2">
+                      {value}
+                    </p>
+                  </div>
                 </div>
-                {missionStats.total > 0 ? (
-                  <ProgressBar
-                    value={normalizePercent((missionStats.done / missionStats.total) * 100)}
-                    label={`${missionStats.done} of ${missionStats.total} completed`}
-                  />
-                ) : (
-                  <p className="text-sm text-slate-500">No missions scheduled for today yet.</p>
-                )}
               </div>
-            </Link>
-
-            <Link href="/roadmap" className="group block">
-              <div className="qm-surface p-5 transition-shadow duration-200 group-hover:shadow-[0_6px_16px_rgba(16,23,19,0.1)]">
-                <div className="mb-3 flex items-center gap-2 text-sm font-medium text-slate-900">
-                  <Compass size={16} className="text-emerald-600" />
-                  Roadmap
-                </div>
-                {roadmap ? (
-                  <p className="text-sm text-slate-700">
-                    {roadmap.summary || "Your active roadmap"}
-                  </p>
-                ) : (
-                  <p className="text-sm text-slate-500">
-                    Create a roadmap to start tracking your path.
-                  </p>
-                )}
-              </div>
+            ))}
+          </div>
+        </section>
+      ) : (
+        <section aria-label="No achievements yet" className="qm-surface">
+          <div className="flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-mist">
+              <Award size={24} className="text-guriq" />
+            </div>
+            <div className="space-y-2">
+              <h2 className="font-display text-lg font-semibold text-slate-900">
+                No achievements yet
+              </h2>
+              <p className="text-sm text-slate-500">
+                Complete missions, earn XP, and reflect deeply to unlock achievements
+                that recognize your growth journey.
+              </p>
+            </div>
+            <Link
+              href="/missions"
+              className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-[#087A63] bg-[#087A63]/10 hover:bg-[#087A63]/20"
+            >
+              Start with Missions
+              <ArrowRight size={14} className="ml-2" />
             </Link>
           </div>
         </section>

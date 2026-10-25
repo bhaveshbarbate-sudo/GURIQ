@@ -27,7 +27,7 @@ from app.modules.users.service import get_profile_for_user
 from app.models.user_progress import UserProgress
 from app.modules.content.models import Evidence, ExerciseSkill, SkillIdentity, SkillVersion, SkillPublication
 from sqlalchemy import cast
-from sqlalchemy.types import Boolean, Text
+from sqlalchemy.types import Boolean, Text, Integer
 
 
 @dataclass

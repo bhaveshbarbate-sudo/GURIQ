@@ -140,8 +140,21 @@ class WeeklyReviewResponse(BaseModel):
     )
 
 
+class WeeklyReviewGenerateRequest(BaseModel):
+    """
+    Request to generate a weekly review for a specific week.
+
+    If week_start_date is omitted, generates the review for the most
+    recent completed week (most recent Monday 00:00 UTC).
+    """
+    week_start_date: Optional[date] = Field(
+        None, description="Start of the week (Monday 00:00 UTC)."
+    )
+
+
 __all__ = [
     "UserProgressResponse",
     "UserAchievementResponse",
     "WeeklyReviewResponse",
+    "WeeklyReviewGenerateRequest",
 ]

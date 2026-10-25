@@ -26,6 +26,7 @@ from app.schemas.user_progress import (
     UserProgressResponse,
     UserAchievementResponse,
     WeeklyReviewResponse,
+    WeeklyReviewGenerateRequest,
 )
 
 router = APIRouter(tags=["progress"])
@@ -217,4 +218,47 @@ def get_weekly_review_by_week(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Weekly review not found.",
         )
+    return _weekly_review_to_response(review)
+
+
+@router.post(
+    "/weekly_reviews/generate",
+    response_model=WeeklyReviewResponse,
+    status_code=status.HTTP_200_OK,
+    responses={
+        401: {"description": "Unauthorized - valid JWT required"},
+        422: {"description": "Invalid week_start_date"},
+    },
+)
+def generate_weekly_review(
+    request: WeeklyReviewGenerateRequest,
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WeeklyReviewResponse:
+    """
+    Generate (or update) a weekly review for the authenticated user.
+
+    If week_start_date is provided, generates the review for that specific
+    week. If omitted, generates the review for the most recent completed
+    week (most recent Monday 00:00 UTC).
+
+    Idempotent: re-running for the same week updates the existing review
+    rather than creating a duplicate.
+
+    Requires a valid Bearer JWT in the Authorization header.
+    Ownership is derived from the authenticated User — the client cannot
+    supply a user_id.
+    """
+    from app.services.growth import generate_weekly_review_for_user
+
+    week_start_date = request.week_start_date
+
+    try:
+        review = generate_weekly_review_for_user(db, current_user, week_start_date)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail=str(exc),
+        )
+
     return _weekly_review_to_response(review)

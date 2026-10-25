@@ -13,7 +13,7 @@ from sqlalchemy.dialects.postgresql import UUID
 revision = "0003_missions_exercise_version"
 down_revision = "9d8c7f1a2b3e"
 branch_labels = None
-depends_on = None
+depends_on = "0002_content_foundation"
 
 
 def upgrade() -> None:

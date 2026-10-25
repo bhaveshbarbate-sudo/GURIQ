@@ -62,3 +62,11 @@ frontend_backup/
 # Graphify generated knowledge graph
 graphify-out/
 .vercel
+
+# Test / generated output (added)
+.coverage
+backend/.coverage
+frontend/.coverage
+frontend/test-results/
+**/test-results/
+*.last-run.json

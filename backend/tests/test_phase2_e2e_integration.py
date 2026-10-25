@@ -108,7 +108,8 @@ def create_test_exercise(
     skill_identity: SkillIdentity,
     prompt: str = "What is 2 + 2?",
     correct_answer: str = "4",
-    exercise_type: str = "exact_short_answer"
+    exercise_type: str = "exact_short_answer",
+    difficulty: str = "beginner"
 ) -> ExerciseVersion:
     """Create and publish a test exercise."""
     exercise_content = ExerciseContent(
@@ -118,6 +119,7 @@ def create_test_exercise(
         normalization="trim_case_unicode",
         skills=[skill_identity.canonical_key],
         lesson=None,
+        difficulty=difficulty,
     )
     exercise_version = create_exercise_version(user, exercise_content)
     # Ensure solution_data is set (required by ExerciseVersion model)
@@ -220,7 +222,8 @@ class TestPhase2E2EIntegration:
             self.session, self.user, skill,
             prompt="What is 2 + 2?",
             correct_answer="4",
-            exercise_type="exact_short_answer"
+            exercise_type="exact_short_answer",
+            difficulty="beginner"
         )
         print(f"[OK] Created exercise 1: {ex1_version.id} (v{ex1_version.version_number})")
         print(f"  Identity: {ex1_version.exercise_identity_id}")
@@ -231,7 +234,8 @@ class TestPhase2E2EIntegration:
             self.session, self.user, skill,
             prompt="What is the capital of France?",
             correct_answer="Paris",
-            exercise_type="exact_short_answer"
+            exercise_type="exact_short_answer",
+            difficulty="beginner"
         )
         print(f"[OK] Created exercise 2: {ex2_version.id} (v{ex2_version.version_number})")
 
