@@ -170,7 +170,53 @@ def _run_alembic_upgrade() -> None:
         escaped_url = database_url.replace("%", "%%")
         # Check if we should use bootstrap identity for role creation
         use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
-        if not use_bootstrap:
+        if use_bootstrap:
+            # =========================================================================
+            # BOOTSTRAP MODE WARNING
+            # =========================================================================
+            # ALEMBIC_BOOTSTRAP=1 is set. This means migrations will run as the
+            # postgres superuser (from DATABASE_URL) instead of the guriq_migration role.
+            # This is REQUIRED for the initial migration 0006 that creates the
+            # guriq_migration role, but MUST BE DISABLED after that migration succeeds.
+            # Leaving it enabled would allow migrations to bypass NOBYPASSRLS.
+            # =========================================================================
+            print(
+                "[BOOTSTRAP] *************************************************************",
+                file=sys.stderr,
+                flush=True,
+            )
+            print(
+                "[BOOTSTRAP] ALEMBIC_BOOTSTRAP=1 DETECTED — PRIVILEGED MIGRATION MODE ACTIVE",
+                file=sys.stderr,
+                flush=True,
+            )
+            print(
+                "[BOOTSTRAP] Migrations will run as postgres superuser (DATABASE_URL identity).",
+                file=sys.stderr,
+                flush=True,
+            )
+            print(
+                "[BOOTSTRAP] This is required ONLY for initial migration 0006 (role creation).",
+                file=sys.stderr,
+                flush=True,
+            )
+            print(
+                "[BOOTSTRAP] AFTER 0006 SUCCEEDS, REMOVE ALEMBIC_BOOTSTRAP=1 FROM ENVIRONMENT.",
+                file=sys.stderr,
+                flush=True,
+            )
+            print(
+                "[BOOTSTRAP] Leaving it enabled allows superuser DDL and bypasses NOBYPASSRLS.",
+                file=sys.stderr,
+                flush=True,
+            )
+            print(
+                "[BOOTSTRAP] *************************************************************",
+                file=sys.stderr,
+                flush=True,
+            )
+            cfg.set_main_option("sqlalchemy.url", escaped_url)
+        else:
             # Replace postgres with guriq_migration for migration operations
             migration_url = escaped_url
             if migration_url.startswith("postgresql://postgres:"):
@@ -182,8 +228,6 @@ def _run_alembic_upgrade() -> None:
             elif migration_url.startswith("postgres://postgres@"):
                 migration_url = migration_url.replace("postgres://postgres@", "postgres://guriq_migration@", 1)
             cfg.set_main_option("sqlalchemy.url", migration_url)
-        else:
-            cfg.set_main_option("sqlalchemy.url", escaped_url)
 
     # Note: ALEMBIC_CONNECT_TIMEOUT is consumed directly by alembic/env.py
     # (see run_migrations_online), so we don't pass it through cfg here.

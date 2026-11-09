@@ -75,40 +75,40 @@ def upgrade() -> None:
     # =========================================================================
     # 1. Create guriq_app role (runtime, NOBYPASSRLS)
     # =========================================================================
-    conn.execute(sa.text(f"""
+    # Use format() with %I for identifiers and %L for password literals
+    # to safely handle special characters in passwords (quotes, backslashes, etc.)
+    conn.execute(sa.text("""
         DO $$
+        DECLARE
+            v_role_name text := 'guriq_app';
+            v_password text := :password;
         BEGIN
-            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'guriq_app') THEN
-                EXECUTE format('ALTER ROLE guriq_app WITH PASSWORD %L', {repr(app_password)});
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_role_name) THEN
+                EXECUTE format('ALTER ROLE %I WITH PASSWORD %L', v_role_name, v_password);
             ELSE
-                CREATE ROLE guriq_app
-                    LOGIN
-                    PASSWORD {repr(app_password)}
-                    NOBYPASSRLS
-                    NOINHERIT;
+                EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L NOBYPASSRLS NOINHERIT', v_role_name, v_password);
             END IF;
         END;
         $$;
-    """))
+    """), {"password": app_password})
 
     # =========================================================================
     # 2. Create guriq_migration role (migrations, NOBYPASSRLS)
     # =========================================================================
-    conn.execute(sa.text(f"""
+    conn.execute(sa.text("""
         DO $$
+        DECLARE
+            v_role_name text := 'guriq_migration';
+            v_password text := :password;
         BEGIN
-            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'guriq_migration') THEN
-                EXECUTE format('ALTER ROLE guriq_migration WITH PASSWORD %L', {repr(migration_password)});
+            IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_role_name) THEN
+                EXECUTE format('ALTER ROLE %I WITH PASSWORD %L', v_role_name, v_password);
             ELSE
-                CREATE ROLE guriq_migration
-                    LOGIN
-                    PASSWORD {repr(migration_password)}
-                    NOBYPASSRLS
-                    NOINHERIT;
+                EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L NOBYPASSRLS NOINHERIT', v_role_name, v_password);
             END IF;
         END;
         $$;
-    """))
+    """), {"password": migration_password})
 
     # =========================================================================
     # 3. Grant schema usage

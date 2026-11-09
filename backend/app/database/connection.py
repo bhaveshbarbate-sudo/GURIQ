@@ -12,6 +12,28 @@ def _make_runtime_engine(url: str) -> object:
     This engine authenticates as guriq_app (NOBYPASSRLS) for all
     application requests. The role is created by migration 0006.
     """
+    import os
+    import sys
+
+    # Check for bootstrap mode - runtime should NEVER use bootstrap
+    use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
+    if use_bootstrap:
+        print(
+            "[BOOTSTRAP] WARNING: ALEMBIC_BOOTSTRAP=1 detected in runtime engine creation.",
+            file=sys.stderr,
+            flush=True,
+        )
+        print(
+            "[BOOTSTRAP] Runtime engine should use guriq_app, not postgres superuser.",
+            file=sys.stderr,
+            flush=True,
+        )
+        print(
+            "[BOOTSTRAP] This may indicate misconfiguration — verify ALEMBIC_BOOTSTRAP is only set for initial migration.",
+            file=sys.stderr,
+            flush=True,
+        )
+
     args: dict = {}
     if url.startswith("postgresql"):
         args["sslmode"] = "require"
@@ -38,6 +60,28 @@ def _make_migration_engine(url: str) -> object:
     This engine is used by Alembic for schema changes. It has more
     privileges than the runtime role but still NOBYPASSRLS.
     """
+    import os
+    import sys
+
+    # Check for bootstrap mode - migration engine should warn if bootstrap is active
+    use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
+    if use_bootstrap:
+        print(
+            "[BOOTSTRAP] WARNING: ALEMBIC_BOOTSTRAP=1 detected in migration engine.",
+            file=sys.stderr,
+            flush=True,
+        )
+        print(
+            "[BOOTSTRAP] This is expected ONLY during initial migration 0006.",
+            file=sys.stderr,
+            flush=True,
+        )
+        print(
+            "[BOOTSTRAP] After 0006, remove ALEMBIC_BOOTSTRAP=1 from environment.",
+            file=sys.stderr,
+            flush=True,
+        )
+
     args: dict = {}
     if url.startswith("postgresql"):
         args["sslmode"] = "require"
