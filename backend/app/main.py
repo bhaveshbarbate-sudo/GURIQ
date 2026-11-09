@@ -159,10 +159,31 @@ def _run_alembic_upgrade() -> None:
 
     # Pass DATABASE_URL through so env.py doesn't have to rely on a
     # .env file (Render injects DATABASE_URL as a real env var).
+    # Use the migration engine URL (guriq_migration role) to avoid
+    # running migrations under the NOBYPASSRLS application role.
+    # For the very first migration (0006) that creates guriq_migration,
+    # we need to use the bootstrap identity (postgres). After that,
+    # guriq_migration exists and we use it.
     database_url = os.getenv("DATABASE_URL")
     if database_url:
         # Escape % characters for configparser interpolation
-        cfg.set_main_option("sqlalchemy.url", database_url.replace("%", "%%"))
+        escaped_url = database_url.replace("%", "%%")
+        # Check if we should use bootstrap identity for role creation
+        use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
+        if not use_bootstrap:
+            # Replace postgres with guriq_migration for migration operations
+            migration_url = escaped_url
+            if migration_url.startswith("postgresql://postgres:"):
+                migration_url = migration_url.replace("postgresql://postgres:", "postgresql://guriq_migration:", 1)
+            elif migration_url.startswith("postgresql://postgres@"):
+                migration_url = migration_url.replace("postgresql://postgres@", "postgresql://guriq_migration@", 1)
+            elif migration_url.startswith("postgres://postgres:"):
+                migration_url = migration_url.replace("postgres://postgres:", "postgres://guriq_migration:", 1)
+            elif migration_url.startswith("postgres://postgres@"):
+                migration_url = migration_url.replace("postgres://postgres@", "postgres://guriq_migration@", 1)
+            cfg.set_main_option("sqlalchemy.url", migration_url)
+        else:
+            cfg.set_main_option("sqlalchemy.url", escaped_url)
 
     # Note: ALEMBIC_CONNECT_TIMEOUT is consumed directly by alembic/env.py
     # (see run_migrations_online), so we don't pass it through cfg here.
@@ -329,16 +350,168 @@ if _wildcards:
     _regex_parts = [_re.escape(w).replace(r'\*', '.*') for w in _wildcards]
     _allow_origin_regex = r'^(' + '|'.join(_regex_parts) + r')$'
 
+# Custom CORSMiddleware with production-safe logging
+# Debug logging is gated by settings.DEBUG to avoid exposing
+# request origins, headers, and internal logic in production logs.
+from starlette.middleware.cors import CORSMiddleware as BaseCORSMiddleware
+from starlette.datastructures import Headers
+from starlette.responses import PlainTextResponse
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
+from collections.abc import Sequence
+import re
+
+class SecureCORSMiddleware:
+    """CORS middleware with explicit origin validation and gated debug logging.
+
+    - allow_credentials=True requires explicit origin matching (no "*" wildcard)
+    - Debug logging only when settings.DEBUG=True
+    - Rejects preflight requests for disallowed origins/methods/headers
+    """
+    def __init__(
+        self,
+        app: ASGIApp,
+        allow_origins: Sequence[str] = (),
+        allow_methods: Sequence[str] = ("GET",),
+        allow_headers: Sequence[str] = (),
+        allow_credentials: bool = False,
+        allow_origin_regex: str | None = None,
+        allow_private_network: bool = False,
+        expose_headers: Sequence[str] = (),
+        max_age: int = 600,
+        debug: bool = False,
+    ) -> None:
+        self.app = app
+        self.allow_origins = allow_origins
+        self.allow_methods = allow_methods
+        self.allow_headers = [h.lower() for h in allow_headers]
+        self.allow_credentials = allow_credentials
+        self.allow_origin_regex = re.compile(allow_origin_regex) if allow_origin_regex else None
+        self.allow_all_origins = "*" in allow_origins
+        self.allow_all_headers = "*" in allow_headers
+        self.preflight_explicit_allow_origin = not self.allow_all_origins or allow_credentials
+        self.debug = debug
+
+        if self.debug:
+            print(f"[CORS] allow_origins: {allow_origins}")
+            print(f"[CORS] allow_credentials: {allow_credentials}")
+            print(f"[CORS] preflight_explicit_allow_origin: {self.preflight_explicit_allow_origin}")
+            if allow_origin_regex:
+                print(f"[CORS] allow_origin_regex: {allow_origin_regex}")
+
+    def _log(self, msg: str) -> None:
+        if self.debug:
+            print(f"[CORS] {msg}")
+
+    def is_allowed_origin(self, origin: str) -> bool:
+        if self.allow_all_origins:
+            return True
+        if self.allow_origin_regex is not None and self.allow_origin_regex.fullmatch(origin):
+            return True
+        result = origin in self.allow_origins
+        self._log(f"is_allowed_origin({repr(origin)}) = {result}")
+        return result
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        method = scope["method"]
+        headers = Headers(scope=scope)
+        origin = headers.get("origin")
+
+        if origin is None:
+            await self.app(scope, receive, send)
+            return
+
+        self._log(f"Request: method={method}, origin={repr(origin)}")
+
+        if method == "OPTIONS" and "access-control-request-method" in headers:
+            response = self.preflight_response(request_headers=headers)
+            await response(scope, receive, send)
+            return
+
+        await self.simple_response(scope, receive, send, request_headers=headers)
+
+    def preflight_response(self, request_headers: Headers) -> PlainTextResponse:
+        requested_origin = request_headers["origin"]
+        requested_method = request_headers["access-control-request-method"]
+        requested_headers = request_headers.get("access-control-request-headers")
+
+        headers = {
+            "Vary": "Origin",
+            "Access-Control-Allow-Methods": ", ".join(self.allow_methods),
+            "Access-Control-Max-Age": "600",
+            "Access-Control-Allow-Credentials": "true",
+        }
+        allow_headers = sorted({"Accept", "Accept-Language", "Content-Language", "Content-Type"} | set(self.allow_headers))
+        if allow_headers:
+            headers["Access-Control-Allow-Headers"] = ", ".join(allow_headers)
+
+        failures: list[str] = []
+
+        if self.is_allowed_origin(origin=requested_origin):
+            if self.preflight_explicit_allow_origin:
+                headers["Access-Control-Allow-Origin"] = requested_origin
+                self._log(f"Preflight ALLOWED origin: {repr(requested_origin)}")
+        else:
+            failures.append("origin")
+            self._log(f"Preflight REJECTED origin: {repr(requested_origin)}")
+
+        if requested_method not in self.allow_methods:
+            failures.append("method")
+
+        if self.allow_all_headers and requested_headers is not None:
+            headers["Access-Control-Allow-Headers"] = requested_headers
+        elif requested_headers is not None:
+            for header in [h.lower() for h in requested_headers.split(",")]:
+                if header.strip() not in self.allow_headers:
+                    failures.append("headers")
+                    break
+
+        if failures:
+            failure_text = "Disallowed CORS " + ", ".join(failures)
+            self._log(f"Preflight FAILURES: {failures}")
+            return PlainTextResponse(failure_text, status_code=400, headers=headers)
+
+        return PlainTextResponse("OK", status_code=200, headers=headers)
+
+    async def simple_response(self, scope: Scope, receive: Receive, send: Send, request_headers: Headers) -> None:
+        async def send_wrapper(message: Message) -> None:
+            if message["type"] == "http.response.start":
+                origin = request_headers.get("Origin")
+                if origin and self.is_allowed_origin(origin=origin):
+                    from starlette.datastructures import MutableHeaders
+                    message.setdefault("headers", [])
+                    mutable_headers = MutableHeaders(scope=message)
+                    mutable_headers["Access-Control-Allow-Origin"] = origin
+                    mutable_headers.add_vary_header("Origin")
+                    if self.allow_credentials:
+                        mutable_headers["Access-Control-Allow-Credentials"] = "true"
+                    self._log(f"Simple response ALLOWED origin: {repr(origin)}")
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)
+
+# Replace the middleware
+from app.config import Settings
+_settings = Settings()
+_cors_origins = _settings.CORS_ORIGINS
+_exact_origins = [o for o in _cors_origins if '*' not in o]
+_wildcards = [o for o in _cors_origins if '*' in o]
+_allow_origin_regex = None
+if _wildcards:
+    _regex_parts = [re.escape(w).replace(r'\*', '.*') for w in _wildcards]
+    _allow_origin_regex = r'^(' + '|'.join(_regex_parts) + r')$'
+
 app.add_middleware(
-    CORSMiddleware,
+    SecureCORSMiddleware,
     allow_origins=_exact_origins,
     allow_origin_regex=_allow_origin_regex,
     allow_credentials=True,
-    # Restrict to methods actually used by the API
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    # Restrict to headers actually used; Authorization for Bearer tokens,
-    # Content-Type for JSON bodies. Add others if needed.
     allow_headers=["Authorization", "Content-Type"],
+    debug=_settings.DEBUG,
 )
 
 # ---------------------------------------------------------------------------

@@ -34,6 +34,22 @@ if database_url:
         # sqlite:///./guriq.db -> absolute path to backend/guriq.db
         db_filename = database_url[len('sqlite:///./'):]
         database_url = f'sqlite:///{os.path.join(backend_dir, db_filename)}'
+    else:
+        # For PostgreSQL, use guriq_migration role for migrations
+        # (separate identity from runtime guriq_app role)
+        # Check if we should use bootstrap identity for role creation
+        use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
+        if not use_bootstrap:
+            migration_url = database_url
+            if migration_url.startswith('postgresql://postgres:'):
+                migration_url = migration_url.replace('postgresql://postgres:', 'postgresql://guriq_migration:', 1)
+            elif migration_url.startswith('postgresql://postgres@'):
+                migration_url = migration_url.replace('postgresql://postgres@', 'postgresql://guriq_migration@', 1)
+            elif migration_url.startswith('postgres://postgres:'):
+                migration_url = migration_url.replace('postgres://postgres:', 'postgres://guriq_migration:', 1)
+            elif migration_url.startswith('postgres://postgres@'):
+                migration_url = migration_url.replace('postgres://postgres@', 'postgres://guriq_migration@', 1)
+            database_url = migration_url
     config.set_main_option('sqlalchemy.url', database_url)
 
 # add your model's MetaData object here
@@ -59,15 +75,15 @@ target_metadata = Base.metadata
 
 
 def run_migrations_offline() -> None:
-    """Run migrations in 'offline' mode.
+    """Run migration in 'offline' mode.
 
     This configures the context with just a URL
     and not an Engine, though an Engine is acceptable
     here as well.  By skipping the Engine creation
     we don't even need a DBAPI to be available.
 
-    Calls to context.execute() here emit the given string to the
-    script output.
+    Calls to context.execute() here emit the given string to
+    the script output.
 
     """
     url = config.get_main_option("sqlalchemy.url")
@@ -83,7 +99,7 @@ def run_migrations_offline() -> None:
 
 
 def run_migrations_online() -> None:
-    """Run migrations in 'online' mode.
+    """Run migration in 'online' mode.
 
     In this scenario we need to create an Engine
     and associate a connection with the context.

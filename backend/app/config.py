@@ -27,25 +27,22 @@ class Settings:
         # CORS configuration — allows the production frontend origin(s) to make
         # credentialed requests (HttpOnly cookie transport requires CORS).
         # Comma-separated list, e.g. "https://guriq.vercel.app,https://api.guriq.app".
-        # When unset, defaults to localhost dev origins only.
+        # When unset, defaults to localhost dev origins + production origins.
+        # Wildcards are intentionally omitted — production requires explicit origins
+        # when allow_credentials=True (see main.py SecureCORSMiddleware).
         self.CORS_ORIGINS: list[str] = [
             origin.strip()
             for origin in os.getenv("CORS_ORIGINS", "").split(",")
             if origin.strip()
         ] or [
+            # Local development origins
             "http://localhost:3000",
             "http://127.0.0.1:3000",
+            # Production origins (exact, no wildcards)
+            "https://guriq-frontend-guriq.vercel.app",
             "https://guriq-frontend.vercel.app",
-            "*.guriq-frontend.vercel.app",
-            "https://guriq-frontend-git-master-guriq.vercel.app",
-            "*.guriq-frontend-git-master-guriq.vercel.app",
-            "*.guriq-frontend-*.vercel.app"
+            "https://guriq-frontend-lb4h94cxx-guriq.vercel.app",
         ]
-
-        # Explicit production Vercel deployment URL (current production build).
-        # Kept as an exact origin so the production slug is always allowed
-        # even if the wildcard regex is narrowed in the future.
-        self.CORS_ORIGINS.append("https://guriq-frontend-4nzknlxwn-guriq.vercel.app")
 
         # AI / Nova configuration. Provider keys (OPENAI_API_KEY, etc.)
         # are read directly by LiteLLM from the environment and are NOT

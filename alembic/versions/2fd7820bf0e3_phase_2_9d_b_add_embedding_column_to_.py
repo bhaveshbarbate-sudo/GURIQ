@@ -39,41 +39,73 @@ def _has_pgvector() -> bool:
 
 
 def upgrade() -> None:
-    """Upgrade schema - add embedding column to memory_nodes."""
-    if _is_postgresql():
-        # Create pgvector extension if it doesn't exist
-        op.execute('CREATE EXTENSION IF NOT EXISTS vector')
+    """Upgrade schema - add embedding column to memory_nodes.
 
-        # Check if pgvector type is available via Python package
-        if _has_pgvector():
-            # Use SQLAlchemy type
+    Tries to use pgvector for native vector support.
+    Falls back to TEXT storage if pgvector is unavailable.
+    """
+    if _is_postgresql():
+        # Check if pgvector extension already exists
+        conn = op.get_bind()
+        result = conn.execute(sa.text(
+            "SELECT 1 FROM pg_extension WHERE extname = 'vector'"
+        )).fetchone()
+
+        has_pgvector_ext = result is not None
+
+        if has_pgvector_ext:
+            # Use pgvector if available
+            try:
+                if _has_pgvector():
+                    op.add_column(
+                        'memory_nodes',
+                        sa.Column(
+                            'embedding',
+                            postgresql.VECTOR(EMBEDDING_DIMENSION),
+                            nullable=True,
+                        )
+                    )
+                else:
+                    op.execute(
+                        f'ALTER TABLE memory_nodes '
+                        f'ADD COLUMN embedding vector({EMBEDDING_DIMENSION})'
+                    )
+
+                # Create HNSW index
+                op.execute(
+                    f'CREATE INDEX ix_memory_nodes_embedding_hnsw '
+                    f'ON memory_nodes USING hnsw (embedding vector_cosine_ops) '
+                    f'WHERE embedding IS NOT NULL'
+                )
+            except Exception as e:
+                print(f"Warning: Failed to create pgvector column: {e}")
+                # Fallback to TEXT
+                try:
+                    conn.rollback()
+                except Exception:
+                    pass
+                op.add_column(
+                    'memory_nodes',
+                    sa.Column(
+                        'embedding',
+                        sa.Text(),
+                        nullable=True,
+                    )
+                )
+        else:
+            # pgvector not available - use TEXT storage
+            print("Warning: pgvector extension not found, using TEXT for embeddings")
             op.add_column(
                 'memory_nodes',
                 sa.Column(
                     'embedding',
-                    postgresql.VECTOR(EMBEDDING_DIMENSION),
+                    sa.Text(),
                     nullable=True,
                 )
             )
-        else:
-            # pgvector Python package not installed - use raw SQL
-            op.execute(
-                f'ALTER TABLE memory_nodes '
-                f'ADD COLUMN embedding vector({EMBEDDING_DIMENSION})'
-            )
-
-        # Create HNSW index for cosine similarity search
-        # This index supports efficient approximate nearest neighbor search
-        # using cosine distance. NULL values are not indexed.
-        op.execute(
-            f'CREATE INDEX ix_memory_nodes_embedding_hnsw '
-            f'ON memory_nodes USING hnsw (embedding vector_cosine_ops) '
-            f'WHERE embedding IS NOT NULL'
-        )
     else:
         # SQLite (and other dialects): embedding column already handled
         # by the VectorType abstraction which stores as JSON TEXT
-        # For existing databases, add the column if it doesn't exist
         op.add_column(
             'memory_nodes',
             sa.Column(
@@ -89,7 +121,6 @@ def downgrade() -> None:
     if _is_postgresql():
         # Drop HNSW index if it exists
         op.execute('DROP INDEX IF EXISTS ix_memory_nodes_embedding_hnsw')
-
         # Drop embedding column
         op.drop_column('memory_nodes', 'embedding')
     else:

@@ -1,11 +1,65 @@
 from sqlalchemy import create_engine
 from app.config import Settings
+import os
 
 settings = Settings()
 DATABASE_URL = settings.DATABASE_URL
 
-# Apply SSL only for PostgreSQL connections; SQLite doesn't support connect_args
-if DATABASE_URL.startswith("postgresql"):
-    engine = create_engine(DATABASE_URL, connect_args={"sslmode": "require"})
-else:
-    engine = create_engine(DATABASE_URL)
+
+def _make_runtime_engine(url: str) -> object:
+    """Create the runtime engine using guriq_app role.
+
+    This engine authenticates as guriq_app (NOBYPASSRLS) for all
+    application requests. The role is created by migration 0006.
+    """
+    args: dict = {}
+    if url.startswith("postgresql"):
+        args["sslmode"] = "require"
+        args["options"] = "-c statement_timeout=300000"
+    # SQLite doesn't support options parameter
+
+    # Replace postgres user with guriq_app for runtime
+    runtime_url = url
+    if runtime_url.startswith("postgresql://postgres:"):
+        runtime_url = runtime_url.replace("postgresql://postgres:", "postgresql://guriq_app:", 1)
+    elif runtime_url.startswith("postgresql://postgres@"):
+        runtime_url = runtime_url.replace("postgresql://postgres@", "postgresql://guriq_app@", 1)
+    elif runtime_url.startswith("postgres://postgres:"):
+        runtime_url = runtime_url.replace("postgres://postgres:", "postgres://guriq_app:", 1)
+    elif runtime_url.startswith("postgres://postgres@"):
+        runtime_url = runtime_url.replace("postgres://postgres@", "postgres://guriq_app@", 1)
+
+    return create_engine(runtime_url, connect_args=args)
+
+
+def _make_migration_engine(url: str) -> object:
+    """Create the migration engine using guriq_migration role.
+
+    This engine is used by Alembic for schema changes. It has more
+    privileges than the runtime role but still NOBYPASSRLS.
+    """
+    args: dict = {}
+    if url.startswith("postgresql"):
+        args["sslmode"] = "require"
+        args["options"] = "-c statement_timeout=600000"
+    # SQLite doesn't support options parameter
+
+    # Replace postgres user with guriq_migration for migrations
+    migration_url = url
+    if migration_url.startswith("postgresql://postgres:"):
+        migration_url = migration_url.replace("postgresql://postgres:", "postgresql://guriq_migration:", 1)
+    elif migration_url.startswith("postgresql://postgres@"):
+        migration_url = migration_url.replace("postgresql://postgres@", "postgresql://guriq_migration@", 1)
+    elif migration_url.startswith("postgres://postgres:"):
+        migration_url = migration_url.replace("postgres://postgres:", "postgres://guriq_migration:", 1)
+    elif migration_url.startswith("postgres://postgres@"):
+        migration_url = migration_url.replace("postgres://postgres@", "postgres://guriq_migration@", 1)
+
+    return create_engine(migration_url, connect_args=args)
+
+
+# Runtime engine: guriq_app (NOBYPASSRLS)
+engine = _make_runtime_engine(DATABASE_URL)
+
+# Migration engine: guriq_migration (used by Alembic)
+migration_engine = _make_migration_engine(DATABASE_URL)

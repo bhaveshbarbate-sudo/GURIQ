@@ -22,7 +22,7 @@ services:
       - key: AI_PROVIDER
         value: freellmapi
       - key: CORS_ORIGINS
-        value: https://guriq-frontend-j47jrgi8h-guriq.vercel.app,https://guriq-frontend-guriq.vercel.app,https://guriq-frontend.vercel.app,*.guriq-frontend.vercel.app,https://guriq-frontend-git-master-guriq.vercel.app,*.guriq-frontend-git-master-guriq.vercel.app
+        value: https://guriq-frontend-guriq.vercel.app,https://guriq-frontend.vercel.app,https://guriq-frontend-lb4h94cxx-guriq.vercel.app
       - key: DEBUG
         value: "false"
 # P0.7: a second, byte-identical service named `guriq-backend-fixed` was
