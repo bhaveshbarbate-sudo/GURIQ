@@ -1,7 +1,8 @@
 "use client";
 
-import { Bot, CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
+import { CheckCircle2, ShieldCheck, Sparkles } from "lucide-react";
 import { Reveal } from "./reveal";
+import { NovaMascot } from "@/components/nova-mascot";
 
 const traits = [
   "Wise and honest, like an older sibling",
@@ -40,17 +41,15 @@ export function NovaSection() {
         </Reveal>
 
         <Reveal delay={0.15}>
-          <div className="glass mx-auto max-w-md rounded-3xl p-5 shadow-[0_24px_64px_rgba(15,23,42,0.08)] sm:p-6" aria-hidden>
+          <div className="qm-glass mx-auto max-w-md rounded-3xl p-5 shadow-[0_24px_64px_rgba(15,23,42,0.08)] sm:p-6" aria-hidden>
             <div className="mb-4 flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-sm">
-                <Bot size={20} />
-              </span>
+              <NovaMascot size="sm" variant="default" />
               <div>
                 <p className="font-display text-sm font-semibold text-slate-900">Nova</p>
                 <p className="text-xs text-slate-500">AI growth mentor</p>
               </div>
-              <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
-                <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+              <span className="ml-auto inline-flex items-center gap-1.5 text-[11px] font-medium text-guriq">
+                <span className="h-1.5 w-1.5 rounded-full bg-guriq" />
                 Online
               </span>
             </div>

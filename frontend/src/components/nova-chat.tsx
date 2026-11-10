@@ -4,7 +4,8 @@ import { Button } from "@/components/ui/button";
 import { chatWithNova, regenerateNova } from "@/lib/api";
 import { ChatResponse, Message as MessageType } from "@/lib/types";
 import { cn } from "@/lib/utils";
-import { Send, Sparkles, Copy, RotateCcw, X } from "lucide-react";
+import { Send, Copy, RotateCcw, X } from "lucide-react";
+import { NovaMascot } from "@/components/nova-mascot";
 import { useEffect, useRef, useState, useCallback } from "react";
 import DOMPurify from "dompurify";
 
@@ -149,9 +150,7 @@ export function NovaChat({
         >
           {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center py-10 text-center">
-              <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-sm">
-                <Sparkles size={22} />
-              </div>
+              <NovaMascot size="lg" variant="encouraging" className="mb-3" />
               <p className="text-sm font-medium text-slate-900">Nova is here to help</p>
               <p className="max-w-xs text-xs text-slate-500">
                 Ask about your career, today&apos;s focus, or anything you&apos;re working toward.
@@ -165,9 +164,7 @@ export function NovaChat({
               className={cn("flex w-full gap-3", message.role === "user" ? "justify-end" : "justify-start")}
             >
               {message.role === "assistant" && (
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-sm">
-                  <Sparkles size={16} />
-                </div>
+                <NovaMascot size="xs" variant="default" className="shrink-0 mt-1" />
               )}
               <div
                 className={cn(
@@ -245,9 +242,10 @@ export function NovaChat({
           {isLoading && (
             <div className="flex justify-start">
               <div className="flex items-center gap-2 rounded-2xl rounded-bl-md bg-slate-100 px-4 py-3 text-sm text-slate-600 group">
-                <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.3s]" />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500 [animation-delay:-0.15s]" />
-                <span className="h-2 w-2 animate-bounce rounded-full bg-emerald-500" />
+                <NovaMascot size="xs" variant="focused" className="animate-pulse" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-guriq [animation-delay:-0.3s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-guriq [animation-delay:-0.15s]" />
+                <span className="h-2 w-2 animate-bounce rounded-full bg-guriq" />
                 <button
                   onClick={() => {
                     abortControllerRef.current?.abort();

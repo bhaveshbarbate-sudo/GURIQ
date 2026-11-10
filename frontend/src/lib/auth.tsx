@@ -70,7 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [applyAuthResult]);
 
   useEffect(() => {
-    // Restore token from sessionStorage on initialization
+    // Restore token from localStorage on initialization
     restoreToken();
 
     let cancelled = false;

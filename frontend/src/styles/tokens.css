@@ -57,12 +57,16 @@
   --radius-none: 0;
   --radius-sm: 4px;
   --radius-md: 8px;
-  --radius-lg: 16px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-2xl: 20px;
+  --radius-full: 9999px;
 
   /* Shadows */
   --shadow-none: none;
   --shadow-subtle: 0 1px 3px rgba(16, 23, 19, 0.08);
   --shadow-elevated: 0 6px 16px rgba(16, 23, 19, 0.1);
+  --shadow-glass: 0 8px 30px rgba(16, 23, 19, 0.04);
 
   /* Transitions */
   --transition-fast: 100ms ease-out;
@@ -103,10 +107,14 @@
 .qm-rounded-sm { border-radius: var(--radius-sm); }
 .qm-rounded-md { border-radius: var(--radius-md); }
 .qm-rounded-lg { border-radius: var(--radius-lg); }
+.qm-rounded-xl { border-radius: var(--radius-xl); }
+.qm-rounded-2xl { border-radius: var(--radius-2xl); }
+.qm-rounded-full { border-radius: var(--radius-full); }
 
 .qm-shadow-none { box-shadow: var(--shadow-none); }
 .qm-shadow-subtle { box-shadow: var(--shadow-subtle); }
 .qm-shadow-elevated { box-shadow: var(--shadow-elevated); }
+.qm-shadow-glass { box-shadow: var(--shadow-glass); }
 
 .qm-transition-fast { transition: var(--transition-fast); }
 .qm-transition-medium { transition: var(--transition-medium); }
@@ -215,6 +223,24 @@
   border: 1px solid var(--surface-border);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-subtle);
+}
+
+/* Quiet Momentum glass — restrained, supported by reference */
+.qm-glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: var(--shadow-glass);
+}
+
+/* Legacy alias for Landing pages that used bare `glass` class */
+.glass {
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  box-shadow: var(--shadow-glass);
 }
 
 /* Quiet Momentum section */

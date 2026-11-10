@@ -14,6 +14,9 @@
   --color-deep-forest: #101713;
   --color-slate-green: #64706A;
   --color-guriq: #087A63;
+  --color-guriq-hover: #066754;
+  --color-guriq-active: #055847;
+  --color-focus: #087A63;
 }
 
 html {

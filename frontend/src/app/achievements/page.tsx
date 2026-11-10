@@ -3,11 +3,14 @@
 import { ProtectedRoute } from "@/components/protected-route";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ErrorState } from "@/components/ui/error-state";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ComingSoon } from "@/components/ui/coming-soon";
+import { NovaMascot } from "@/components/nova-mascot";
 import { getUserAchievements } from "@/lib/api";
 import { UserAchievementResponse } from "@/lib/types";
 import { Award, ArrowRight } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 export default function AchievementsPage() {
   return (
@@ -22,7 +25,7 @@ function Achievements() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -33,15 +36,18 @@ function Achievements() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
+    // Initial data fetch on mount is the standard React pattern for client components.
+    // The load function calls setState, but this is intentional for one-time data loading.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-  }, []);
+  }, [load]);
 
   if (loading) {
     return (
-      <div className="min-h-[calc(100vh-288px)] flex items-center justify-center bg-[#F4F6F2]">
+      <div className="min-h-[calc(100vh-288px)] flex items-center justify-center bg-mist">
         <LoadingSpinner size="lg" label="Loading achievements…" />
       </div>
     );
@@ -54,17 +60,17 @@ function Achievements() {
   const unlockedCount = Object.keys(achievements?.unlocked ?? {}).length;
 
   return (
-    <div className="min-h-[calc(100vh-288px)] bg-[#F4F6F2] p-6 space-y-8">
+    <div className="min-h-[calc(100vh-288px)] bg-mist p-6 space-y-8">
       <header className="flex items-center justify-between">
         <div>
-          <h1 className="text-4xl font-bold tracking-tight text-[#101713] sm:text-5xl">
+          <h1 className="text-4xl font-bold tracking-tight text-deep-forest sm:text-5xl">
             Achievements
           </h1>
-          <p className="text-sm text-[#101713]/60">Your earned recognition and milestones</p>
+          <p className="text-sm text-slate-500">Your earned recognition and milestones</p>
         </div>
         <Link
           href="/profile"
-          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-[#087A63] bg-[#087A63]/10 hover:bg-[#087A63]/20 transition-colors"
+          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-guriq bg-guriq/10 hover:bg-guriq/20 transition-colors"
         >
           <Award size={18} />
           View Profile
@@ -75,54 +81,45 @@ function Achievements() {
       {unlockedCount > 0 ? (
         <section>
           <div className="mb-4">
-            <h2 className="text-2xl font-semibold text-[#101713] tracking-tight">
+            <h2 className="text-2xl font-semibold text-deep-forest tracking-tight">
               Your Achievements ({unlockedCount})
             </h2>
           </div>
-          <div className="grid gap-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Object.entries(achievements?.unlocked ?? {}).map(([key, value]) => (
-              <div key={key} className="rounded-xl bg-white border border-[#101713]/10 p-4">
-                <div className="flex items-start gap-4">
-                  <div className="flex-shrink-0">
-                    <Award size={24} className="text-emerald-600" />
+              <Card key={key} className="overflow-hidden">
+                <CardHeader className="flex items-center gap-3">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-guriq/10 text-guriq">
+                    <Award size={24} />
                   </div>
-                  <div>
-                    <h3 className="text-lg font-semibold text-[#101713] mb-1">
+                  <div className="flex-1 min-w-0">
+                    <CardTitle className="text-lg">
                       {key.replace("_", " ").replace(/\b\w/g, c => c.toUpperCase())}
-                    </h3>
-                    <p className="text-sm text-[#101713]/60 line-clamp-2">
-                      {value}
-                    </p>
+                    </CardTitle>
                   </div>
-                </div>
-              </div>
+                </CardHeader>
+                <CardContent>
+                  <p className="text-sm text-slate-600 line-clamp-2">{value}</p>
+                </CardContent>
+              </Card>
             ))}
           </div>
         </section>
       ) : (
-        <section aria-label="No achievements yet" className="qm-surface">
-          <div className="flex flex-col items-center justify-center gap-4 px-6 py-12 text-center">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-mist">
-              <Award size={24} className="text-guriq" />
-            </div>
-            <div className="space-y-2">
-              <h2 className="font-display text-lg font-semibold text-slate-900">
-                No achievements yet
-              </h2>
-              <p className="text-sm text-slate-500">
-                Complete missions, earn XP, and reflect deeply to unlock achievements
-                that recognize your growth journey.
-              </p>
-            </div>
-            <Link
-              href="/missions"
-              className="inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-[#087A63] bg-[#087A63]/10 hover:bg-[#087A63]/20"
-            >
-              Start with Missions
-              <ArrowRight size={14} className="ml-2" />
-            </Link>
-          </div>
-        </section>
+        <ComingSoon
+          variant="page"
+          icon={Award}
+          title="Achievements"
+          description="Achievements recognize your milestones — completing missions, maintaining streaks, earning XP, and reflecting deeply. Start your journey to unlock your first one."
+          features={[
+            "Complete missions to earn XP",
+            "Maintain daily streaks",
+            "Write meaningful reflections",
+            "Progress through levels",
+          ]}
+          actionLabel="Start with missions"
+          actionHref="/missions"
+        />
       )}
     </div>
   );

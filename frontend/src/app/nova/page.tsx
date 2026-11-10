@@ -5,7 +5,8 @@ import { NovaSidebar } from "@/components/nova-sidebar";
 import { ProtectedRoute } from "@/components/protected-route";
 import { getAIHealth, getConversations, getConversation, deleteConversation, updateConversationTitle } from "@/lib/api";
 import { AIHealthResponse, Conversation, ConversationDetail, Message } from "@/lib/types";
-import { Bot, RefreshCw, Menu } from "lucide-react";
+import { RefreshCw, Menu } from "lucide-react";
+import { NovaMascot } from "@/components/nova-mascot";
 import { useEffect, useState, useCallback } from "react";
 import { cn } from "@/lib/utils";
 
@@ -123,6 +124,8 @@ function Nova() {
       if (firstUserMessage) {
         const title = firstUserMessage.content.slice(0, 50) + (firstUserMessage.content.length > 50 ? "..." : "");
         updateConversationTitle(activeConversation.id, title).catch(console.error);
+        // Updating conversation title from first user message is a side-effect triggered by message changes.
+        // This is intentional behavior, not a "setState in effect" anti-pattern.
         // eslint-disable-next-line react-hooks/set-state-in-effect
         setConversations((prev) =>
           prev.map((c) => (c.id === activeConversation.id ? { ...c, title } : c))
@@ -130,7 +133,7 @@ function Nova() {
         setActiveConversation((prev) => (prev ? { ...prev, title } : null));
       }
     }
-  }, [activeConversation?.messages]);
+  }, [activeConversation]);
 
   return (
     <div className="flex h-full min-h-[calc(100vh-4rem)]">
@@ -179,9 +182,7 @@ function Nova() {
         {/* Desktop header - opaque surface, no glass blur */}
         <header className="hidden lg:flex items-center justify-between px-8 py-4 border-b border-slate-200 bg-white sticky top-0 z-10">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-guriq text-white shadow-sm">
-              <Bot size={20} />
-            </div>
+            <NovaMascot size="sm" variant="focused" />
             <div>
               <h1 className="text-xl font-bold text-deep-forest">Nova</h1>
               <p className="text-xs text-slate-green">Your AI growth mentor</p>

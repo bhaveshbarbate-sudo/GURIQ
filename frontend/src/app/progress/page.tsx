@@ -6,6 +6,8 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ProtectedRoute } from "@/components/protected-route";
+import { GrowthScoreRing } from "@/components/ui/growth-score-ring";
+import { NovaMascot } from "@/components/nova-mascot";
 import {
   getUserAchievements,
   getUserProgress,
@@ -80,9 +82,11 @@ function Progress() {
   }, []);
 
   useEffect(() => {
+    // Initial data fetch on mount is the standard React pattern for client components.
+    // The load function calls setState, but this is intentional for one-time data loading.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-  }, []);
+  }, [load]);
 
   if (loading) {
     return (
@@ -126,15 +130,20 @@ function Progress() {
 
   return (
     <div className="space-y-6">
-      <header>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
-          Your growth
-        </h1>
-        <p className="text-sm text-slate-500">
-          {hasAnyProgress
-            ? "A quiet view of what you&apos;ve built so far."
-            : "Your journey starts with the first mission."}
-        </p>
+      <header className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-deep-forest sm:text-3xl">
+            Your growth
+          </h1>
+          <p className="text-sm text-slate-500">
+            {hasAnyProgress
+              ? "A quiet view of what you've built so far."
+              : "Your journey starts with the first mission."}
+          </p>
+        </div>
+        <div className="flex-shrink-0">
+          <NovaMascot size="md" variant="encouraging" />
+        </div>
       </header>
 
       <GrowthScoreHero progress={safeProgress} />
@@ -178,59 +187,23 @@ function Progress() {
  */
 function GrowthScoreHero({ progress }: { progress: UserProgressResponse }) {
   const score = normalizePercent(progress.growth_score);
-  const radius = 70;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference - (score / 100) * circumference;
 
   return (
     <Card className="overflow-hidden">
       <CardContent className="flex flex-col items-center gap-6 p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-8">
         <div className="relative flex h-44 w-44 shrink-0 items-center justify-center">
-          <svg
-            viewBox="0 0 160 160"
-            className="absolute inset-0 h-full w-full -rotate-90"
-            aria-hidden
-          >
-            <circle
-              cx="80"
-              cy="80"
-              r={radius}
-              fill="none"
-              stroke="rgb(226 232 240)"
-              strokeWidth="10"
-            />
-            <circle
-              cx="80"
-              cy="80"
-              r={radius}
-              fill="none"
-              stroke="rgb(16 185 129)"
-              strokeWidth="10"
-              strokeLinecap="round"
-              strokeDasharray={circumference}
-              strokeDashoffset={dashOffset}
-              style={{ transition: "stroke-dashoffset 700ms ease-out" }}
-            />
-          </svg>
-          <div className="text-center">
-            <p className="font-display text-5xl font-bold tracking-tight text-slate-900">
-              {score}
-            </p>
-            <p className="text-xs uppercase tracking-wider text-slate-500">
-              of 100
-            </p>
-          </div>
+          <GrowthScoreRing score={score} size="lg" />
         </div>
 
         <div className="flex-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-emerald-700">
+          <p className="text-xs font-medium uppercase tracking-wider text-guriq">
             Growth score
           </p>
-          <h2 className="mt-1 font-display text-2xl font-semibold text-slate-900">
+          <h2 className="mt-1 font-display text-2xl font-semibold text-deep-forest">
             {progress.id === null
               ? "Welcome — your score starts at 0."
               : score >= 80
-              ? "You&apos;re in the zone."
+              ? "You're in the zone."
               : score >= 50
               ? "Steady momentum."
               : score >= 20
@@ -247,7 +220,7 @@ function GrowthScoreHero({ progress }: { progress: UserProgressResponse }) {
               <ProgressBar
                 value={score}
                 max={100}
-                color="emerald"
+                color="guriq"
                 size="sm"
                 showPercentage={false}
                 label={`Level ${progress.level}`}
@@ -274,7 +247,7 @@ function MetricTile({
   const toneClass =
     tone === "amber"
       ? "bg-amber-50 text-amber-700"
-      : "bg-emerald-50 text-emerald-700";
+      : "bg-guriq/10 text-guriq";
   return (
     <Card>
       <CardContent className="flex items-start justify-between p-5">
@@ -282,7 +255,7 @@ function MetricTile({
           <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
             {label}
           </p>
-          <p className="mt-1 font-display text-2xl font-semibold text-slate-900">
+          <p className="mt-1 font-display text-2xl font-semibold text-deep-forest">
             {value}
           </p>
         </div>
@@ -304,7 +277,7 @@ function AchievementsCard({ achievements }: { achievements: UserAchievementRespo
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Award size={16} className="text-emerald-600" />
+          <Award size={16} className="text-guriq" />
           Achievements
         </CardTitle>
         <CardDescription>
@@ -320,7 +293,7 @@ function AchievementsCard({ achievements }: { achievements: UserAchievementRespo
                 className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-slate-900">
+                  <p className="truncate text-sm font-medium text-deep-forest">
                     {humanizeAchievementKey(key)}
                   </p>
                   <p className="text-xs text-slate-500">{key}</p>
@@ -353,7 +326,7 @@ function WeeklyReviewsCard({ reviews }: { reviews: WeeklyReviewResponse[] }) {
     <Card>
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <CalendarRange size={16} className="text-emerald-600" />
+          <CalendarRange size={16} className="text-guriq" />
           Weekly reviews
         </CardTitle>
         <CardDescription>
@@ -373,11 +346,11 @@ function WeeklyReviewsCard({ reviews }: { reviews: WeeklyReviewResponse[] }) {
               return (
                 <li
                   key={review.id}
-                  className="rounded-xl border border-slate-100 bg-slate-50/50 p-4"
+                  className="rounded-xl border border-slate-200/60 bg-white p-4"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="text-sm font-medium text-slate-900">
+                      <p className="text-sm font-medium text-deep-forest">
                         Week of {formatDate(review.week_start_date)}
                       </p>
                       <p className="mt-0.5 text-xs text-slate-500">
@@ -385,7 +358,7 @@ function WeeklyReviewsCard({ reviews }: { reviews: WeeklyReviewResponse[] }) {
                         missions completed · +{review.xp_gained} XP
                       </p>
                     </div>
-                    <div className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-medium text-emerald-700">
+                    <div className="flex items-center gap-1 rounded-full bg-guriq/10 px-2.5 py-0.5 text-xs font-medium text-guriq">
                       <Activity size={12} />
                       {completionRate}%
                     </div>
@@ -396,7 +369,7 @@ function WeeklyReviewsCard({ reviews }: { reviews: WeeklyReviewResponse[] }) {
                       max={100}
                       size="sm"
                       showPercentage={false}
-                      color="emerald"
+                      color="guriq"
                     />
                   </div>
                 </li>

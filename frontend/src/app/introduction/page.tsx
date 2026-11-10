@@ -48,9 +48,12 @@ export default function IntroductionPage() {
   async function handleSubmit() {
     setSubmitting(true); setError(null);
     try {
+      console.log("[IntroductionPage] Submitting introduction answers:", answers);
       await submitIntroduction(answers);
+      console.log("[IntroductionPage] submitIntroduction succeeded, pushing to /dashboard");
       router.push("/dashboard");
     } catch (err: any) {
+      console.error("[IntroductionPage] submitIntroduction failed:", err);
       setError(err.message || "Could not save your introduction.");
     } finally { setSubmitting(false); }
   }

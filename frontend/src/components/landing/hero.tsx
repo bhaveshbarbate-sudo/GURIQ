@@ -34,7 +34,7 @@ export function Hero() {
           <Reveal delay={0.08}>
             <h1 className="mt-6 text-balance text-4xl font-bold leading-[1.08] tracking-tight text-slate-900 sm:text-5xl lg:text-[3.6rem]">
               Your goals are complicated.{" "}
-              <span className="bg-gradient-to-r from-emerald-600 via-teal-600 to-cyan-600 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-guriq via-guriq-hover to-guriq-active bg-clip-text text-transparent">
                 Your path doesn&rsquo;t have to be.
               </span>
             </h1>
@@ -103,7 +103,7 @@ function ProductPreview() {
         </div>
 
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-slate-200/80">
-          <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-emerald-500 to-cyan-500" />
+          <div className="h-full w-2/3 rounded-full bg-gradient-to-r from-guriq to-guriq-hover" />
         </div>
 
         <ul className="mt-4 space-y-2.5">
@@ -113,7 +113,7 @@ function ProductPreview() {
         </ul>
 
         <div className="mt-5 flex items-start gap-3 rounded-2xl bg-gradient-to-br from-emerald-50 to-cyan-50 p-4">
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-emerald-600 shadow-sm">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white text-guriq shadow-sm">
             <Sparkles size={15} />
           </span>
           <p className="text-xs leading-relaxed text-slate-700">
@@ -145,7 +145,7 @@ function PreviewRow({ title, minutes, done }: { title: string; minutes: string; 
     >
       <span
         className={`flex h-5 w-5 items-center justify-center rounded-full ${
-          done ? "bg-emerald-500 text-white" : "border-2 border-slate-300 bg-white"
+          done ? "bg-guriq text-white" : "border-2 border-slate-300 bg-white"
         }`}
       >
         {done && <Check size={12} strokeWidth={3} />}

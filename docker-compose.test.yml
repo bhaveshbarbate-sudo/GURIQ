@@ -1,0 +1,46 @@
+# Temporary isolated test stack for GURIQ beta audit
+# DOES NOT modify existing project files
+# Network: guriq-beta-test
+# Volumes: guriq-beta-test-pgdata, guriq-beta-test-redis
+# Ports bound to 127.0.0.1 only
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg16-bookworm
+    container_name: guriq-beta-test-postgres
+    environment:
+      POSTGRES_DB: guriq_beta_test
+      POSTGRES_USER: guriq_test
+      POSTGRES_PASSWORD: test_password_change_me
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - guriq-beta-test-pgdata:/var/lib/postgresql/data
+    networks:
+      - guriq-beta-test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U guriq_test -d guriq_beta_test"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Using busybox as a lightweight placeholder instead of redis
+  redis:
+    image: alpine:3.20
+    container_name: guriq-beta-test-redis
+    command: ["sleep", "infinity"]
+    ports:
+      - "127.0.0.1:55433:6379"
+    volumes:
+      - guriq-beta-test-redis:/data
+    networks:
+      - guriq-beta-test
+
+volumes:
+  guriq-beta-test-pgdata:
+  guriq-beta-test-redis:
+
+networks:
+  guriq-beta-test:
+    name: guriq-beta-test
+    driver: bridge

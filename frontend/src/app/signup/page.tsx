@@ -21,21 +21,35 @@ export default function SignupPage() {
 
   useEffect(() => {
     if (status === "authenticated") {
-      routeAfterAuth().then((dest) => router.push(dest));
+      console.log("[SignupPage] useEffect: status=authenticated, calling routeAfterAuth");
+      routeAfterAuth().then((dest) => {
+        console.log("[SignupPage] routeAfterAuth resolved to:", dest);
+        router.push(dest);
+      }).catch((err) => {
+        console.error("[SignupPage] routeAfterAuth failed:", err);
+      });
     }
   }, [status, router]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    console.log("[SignupPage] Form submitted");
+    console.log("[SignupPage] Clearing error");
     setError(null);
+    console.log("[SignupPage] Setting loading");
     setIsLoading(true);
     try {
+      console.log("[SignupPage] Calling signup API...");
       await signup(email, password, fullName);
+      console.log("[SignupPage] Signup API succeeded");
       const dest = await routeAfterAuth();
+      console.log("[SignupPage] routeAfterAuth returned:", dest);
       router.push(dest);
     } catch (err) {
+      console.error("[SignupPage] Signup failed:", err);
       setError(err instanceof Error ? err.message : "Could not create account.");
     } finally {
+      console.log("[SignupPage] Clearing loading");
       setIsLoading(false);
     }
   }

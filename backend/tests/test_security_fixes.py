@@ -64,15 +64,16 @@ class TestXSSFix:
         from app.core.security import create_access_token
         from app.modules.users.models import Profile
         from app.modules.roadmap.models import Roadmap, RoadmapPhase
+        from app.modules.missions.models import Mission
 
-        # Create user with full profile and roadmap so missions can generate
+        # Create user with full profile and roadmap
         user = create_user(
             email=f"reflection_test_{int(time.time()*1000)}@test.com",
             password="TestPass456!",
             full_name="Reflection Test"
         )
 
-        # Update profile with goal (create_user already created a basic profile)
+        # Update profile with goal
         session = db_session
         profile = session.query(Profile).filter_by(user_id=user.id).first()
         if profile:
@@ -94,7 +95,7 @@ class TestXSSFix:
         session.commit()
         session.refresh(roadmap)
 
-        # Add phases (no duration_days - not in model)
+        # Add phases
         phase1 = RoadmapPhase(roadmap_id=roadmap.id, order=1, title="Phase 1", description="Setup")
         phase2 = RoadmapPhase(roadmap_id=roadmap.id, order=2, title="Phase 2", description="Test")
         phase3 = RoadmapPhase(roadmap_id=roadmap.id, order=3, title="Phase 3", description="Verify")
@@ -107,28 +108,28 @@ class TestXSSFix:
 
         token = create_access_token(str(user.id))
 
-        # Generate missions (mock provider returns deterministic missions)
-        resp = client.post(
-            "/api/v1/missions",
-            headers={"Authorization": f"Bearer {token}"}
+        # Create a deterministic mission (no AI dependency)
+        from datetime import date
+        mission = Mission(
+            user_id=user.id,
+            roadmap_id=roadmap.id,
+            milestone_index=0,
+            mission_date=date.today(),
+            mission_type="learn",
+            difficulty="beginner",
+            title="Test Mission",
+            description="Test XSS protection",
+            rationale="Security test",
+            metadata_json={},
+            is_completed=False
         )
-        # May return 404 if mock doesn't generate; skip assertion
-        if resp.status_code != 201:
-            pytest.skip("Mock AI didn't generate missions — skipping reflection XSS test")
-
-        # Get today's missions
-        resp = client.get(
-            "/api/v1/missions/today",
-            headers={"Authorization": f"Bearer {token}"}
-        )
-        missions = resp.json()["missions"]
-        assert len(missions) > 0
-
-        mission_id = missions[0]["id"]
+        session.add(mission)
+        session.commit()
+        session.refresh(mission)
 
         # Complete the mission
         resp = client.post(
-            f"/api/v1/missions/{mission_id}/complete",
+            f"/api/v1/missions/{mission.id}/complete",
             headers={"Authorization": f"Bearer {token}"}
         )
         assert resp.status_code == 200
@@ -136,7 +137,7 @@ class TestXSSFix:
         # Add reflection with XSS payload
         malicious_content = '<script>alert("XSS")</script>'
         resp = client.post(
-            f"/api/v1/missions/{mission_id}/reflection",
+            f"/api/v1/missions/{mission.id}/reflection",
             headers={"Authorization": f"Bearer {token}"},
             json={"content": malicious_content}
         )

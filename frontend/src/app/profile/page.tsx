@@ -11,7 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { ProfileResponse, ProfileUpdate, UserProgressResponse } from "@/lib/types";
 import { getInitials } from "@/lib/utils";
 import { LogOut, Save, User } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 
 export default function ProfilePage() {
   return (
@@ -30,7 +30,7 @@ function Profile() {
   const [saved, setSaved] = useState(false);
   const [form, setForm] = useState<ProfileUpdate>({});
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const [profileData, progressData] = await Promise.all([
@@ -72,12 +72,14 @@ function Profile() {
     } finally {
       setLoading(false);
     }
-  }
+  }, [user?.email]);
 
   useEffect(() => {
+    // Initial data fetch on mount is the standard React pattern for client components.
+    // The load function calls setState, but this is intentional for one-time data loading.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-  }, []);
+  }, [load]);
 
   async function handleSave() {
     setSaving(true);

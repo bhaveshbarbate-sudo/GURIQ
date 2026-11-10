@@ -58,7 +58,7 @@ export function Sidebar() {
     >
       {/* Brand */}
       <div className="flex h-16 items-center border-b border-slate-100/30 px-6">
-        <Link href="/" aria-label="GURIQ home">
+        <Link href="/dashboard" aria-label="GURIQ home">
           <GuriqLogo className="h-9 w-9" />
         </Link>
       </div>
@@ -76,13 +76,13 @@ export function Sidebar() {
               key={group.label}
               className={`relative flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-all duration-150 ${
                 isGroupActive
-                  ? "text-emerald-700"
+                  ? "text-guriq"
                   : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
               }`}
             >
               <span
                 className={`absolute left-0 top-1/2 h-4 w-0.5 rounded-full transition-all duration-200 ${
-                  isGroupActive ? "bg-emerald-600" : "bg-transparent"
+                  isGroupActive ? "bg-guriq" : "bg-transparent"
                 }`}
                 aria-hidden="true"
               />
@@ -106,7 +106,7 @@ export function Sidebar() {
                 aria-current={isActive ? "page" : undefined}
                 className={`group relative flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-150 ${
                   isActive
-                    ? "text-emerald-800 after:absolute after:left-0 after:h-full after:w-0.5 after:bg-emerald-600 after:transition-all after:duration-200"
+                    ? "text-guriq after:absolute after:left-0 after:h-full after:w-0.5 after:bg-guriq after:transition-all after:duration-200"
                     : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                 }`}
               >
@@ -114,7 +114,7 @@ export function Sidebar() {
                   size={18}
                   className={
                     isActive
-                      ? "text-emerald-600"
+                      ? "text-guriq"
                       : "text-slate-400 group-hover:text-slate-500"
                   }
                 />
@@ -128,7 +128,7 @@ export function Sidebar() {
       {/* User info and logout */}
       <div className="border-t border-slate-100/30 p-4">
         <div className="mb-3 flex items-center gap-3 rounded-xl bg-slate-50/70 p-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-emerald-100 to-cyan-100 text-sm font-bold text-emerald-700">
+          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-guriq/20 to-cyan-100 text-sm font-bold text-guriq">
             {getInitials(user?.email)}
           </div>
           <div className="min-w-0 flex-1">

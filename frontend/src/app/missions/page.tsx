@@ -2,13 +2,14 @@
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { EmptyState } from "@/components/ui/empty-state";
+import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { ComingSoon } from "@/components/ui/coming-soon";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ProgressBar } from "@/components/ui/progress-bar";
-import { Textarea } from "@/components/ui/textarea";
 import { ProtectedRoute } from "@/components/protected-route";
+import { Textarea } from "@/components/ui/textarea";
+import { NovaMascot } from "@/components/nova-mascot";
 import {
   completeMission,
   createMission,
@@ -102,9 +103,12 @@ function Missions() {
   return (
     <div className="space-y-6">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Today&apos;s missions</h1>
-          <p className="text-sm text-slate-500">{missions?.date ? new Date(missions.date).toDateString() : new Date().toDateString()}</p>
+        <div className="flex items-center gap-4">
+          <NovaMascot size="md" variant="focused" />
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-deep-forest sm:text-3xl">Today&apos;s missions</h1>
+            <p className="text-sm text-slate-500">{missions?.date ? new Date(missions.date).toDateString() : new Date().toDateString()}</p>
+          </div>
         </div>
         <Button onClick={handleGenerate} isLoading={generating} leftIcon={<Sparkles size={16} />}>
           Generate missions
@@ -124,12 +128,18 @@ function Missions() {
           ))}
         </div>
       ) : (
-        <EmptyState
+        <ComingSoon
+          variant="feature"
           icon={ListTodo}
-          title="No missions yet"
-          description="Nova hasn&#39;t generated missions for today. Generate some to get started."
-          actionLabel="Generate missions"
-          onAction={handleGenerate}
+          title="Today's Missions"
+          description="Nova generates personalized daily missions based on your active roadmap. Complete onboarding and generate a roadmap first to unlock missions."
+          features={[
+            "Requires completed onboarding",
+            "Requires an active roadmap",
+            "Generate missions to begin",
+          ]}
+          actionLabel="Go to onboarding"
+          actionHref="/onboarding"
         />
       )}
     </div>
@@ -198,7 +208,7 @@ function MissionRow({
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
             {mission.is_completed ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-guriq" />
             ) : (
               <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
             )}
@@ -259,9 +269,9 @@ function MissionRow({
         )}
 
         {showEvaluation && evaluation && (
-          <div className="mt-4 rounded-xl bg-emerald-50/60 p-4">
+          <div className="mt-4 rounded-xl bg-guriq/10 p-4">
             <div className="mb-2 flex items-center justify-between">
-              <h4 className="text-sm font-semibold text-emerald-900">Nova&#39;s feedback</h4>
+              <h4 className="text-sm font-semibold text-guriq">Nova&apos;s feedback</h4>
               {typeof evaluation.score === "number" && (
                 <Badge variant="success">{Math.round(normalizePercent(evaluation.score))}%</Badge>
               )}

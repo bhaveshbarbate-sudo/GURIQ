@@ -24,7 +24,7 @@ export function FloatingNova() {
       )}
       <button
         onClick={() => setOpen((o) => !o)}
-        className="flex h-12 w-12 items-center justify-center rounded-full bg-gradient-to-br from-emerald-500 to-cyan-500 text-white shadow-lg shadow-emerald-500/25 transition-transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-emerald-500/30"
+        className="flex h-12 w-12 items-center justify-center rounded-full bg-guriq text-white shadow-lg shadow-guriq/25 transition-transform hover:scale-105 focus:outline-none focus:ring-4 focus:ring-guriq/30"
         aria-label={open ? "Close Nova assistant" : "Open Nova assistant"}
       >
         {open ? <X size={22} /> : <MessageCircle size={22} />}

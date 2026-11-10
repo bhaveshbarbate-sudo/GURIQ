@@ -13,7 +13,7 @@ export function FinalCta() {
   return (
     <section className="px-4 pb-24 pt-8 sm:px-6">
       <Reveal className="mx-auto max-w-4xl">
-        <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-emerald-600 via-teal-600 to-cyan-600 px-6 py-16 text-center shadow-[0_32px_80px_rgba(5,150,105,0.25)] sm:px-12">
+        <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-guriq via-guriq-hover to-guriq-active px-6 py-16 text-center shadow-[0_32px_80px_rgba(8,122,99,0.35)] sm:px-12">
           <div
             aria-hidden
             className="pointer-events-none absolute inset-0 bg-[radial-gradient(30rem_16rem_at_50%_-20%,rgba(255,255,255,0.22),transparent)]"
@@ -30,7 +30,7 @@ export function FinalCta() {
               <Link href={authenticated ? "/dashboard" : "/signup"}>
                 <Button
                   size="lg"
-                  className="bg-white text-emerald-700 shadow-lg hover:bg-emerald-50 focus:ring-white/40"
+                  className="bg-white text-guriq shadow-lg hover:bg-guriq/5 focus:ring-white/40"
                   rightIcon={<ArrowRight size={17} />}
                 >
                   {authenticated ? "Open Dashboard" : "Start Your Journey"}

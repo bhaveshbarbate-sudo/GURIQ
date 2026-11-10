@@ -17,7 +17,7 @@ export function Textarea({ label, error, className, ...props }: TextareaProps) {
         className={cn(
           "min-h-[100px] w-full rounded-xl border bg-white/70 px-4 py-3 text-sm text-slate-900",
           "placeholder:text-slate-400",
-          "focus:border-emerald-400 focus:outline-none focus:ring-4 focus:ring-emerald-500/15",
+          "focus:border-guriq focus:outline-none focus:ring-4 focus:ring-guriq/15",
           "transition-all duration-200",
           error
             ? "border-rose-300 focus:border-rose-400 focus:ring-rose-500/15"

@@ -1,0 +1,39 @@
+# Create evidence record
+        evidence = create_evidence(
+            user=current_user,
+            exercise_identity_id=exercise_identity_id,
+            exercise_version_id=published_version.id,
+            submission_data=payload.answer,
+            evaluation_result=result.evaluation,
+        )
+
+        # Recalculate XP and growth score after evidence creation (best-effort)
+        # If recalc fails, the evidence record is still persisted.
+        try:
+            from app.database.session import SessionLocal
+            session = SessionLocal()
+            try:
+                recalc_xp_for_user(session, current_user)
+                update_growth_score_for_user(session, current_user)
+                session.commit()
+            except Exception as recalc_exc:
+                session.rollback()
+                logger.warning(
+                    "Failed to recalc XP/growth after evidence creation for user %s: %s",
+                    current_user.id, recalc_exc
+                )
+            finally:
+                session.close()
+        except Exception as outer_exc:
+            logger.warning(
+                "Unexpected error during XP recalc for user %s: %s",
+                current_user.id, outer_exc
+            )
+
+        return ExerciseSubmitResponse(
+            correct=result.correct,
+            score=result.score,
+            evaluation=result.evaluation,
+            evidence_id=evidence.id,
+        )
+    except ExerciseNotFoundError:

@@ -17,7 +17,7 @@ export function LoadingSpinner({ className, size = "md", label }: LoadingSpinner
     <div className={cn("inline-flex items-center gap-2", className)} role="status">
       <span
         className={cn(
-          "inline-block animate-spin rounded-full border-emerald-400 border-t-transparent",
+          "inline-block animate-spin rounded-full border-guriq border-t-transparent",
           sizes[size]
         )}
       />

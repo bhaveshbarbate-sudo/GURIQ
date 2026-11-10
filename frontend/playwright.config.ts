@@ -12,13 +12,26 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'https://guriq-frontend.vercel.app',
+    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3005',
     trace: 'on-first-retry',
   },
   projects: [
     {
-      name: 'chromium',
-      use: { 
+      name: 'setup',
+      testMatch: /auth-setup\.ts/,
+    },
+    {
+      name: 'chromium-auth',
+      use: {
+        ...devices['Desktop Chrome'],
+        channel: 'chrome',
+        storageState: 'tests/auth-state.json',
+      },
+      dependencies: ['setup'],
+    },
+    {
+      name: 'chromium-no-auth',
+      use: {
         ...devices['Desktop Chrome'],
         channel: 'chrome',
       },

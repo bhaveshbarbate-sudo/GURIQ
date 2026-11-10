@@ -51,7 +51,7 @@ import {
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-// Access token is stored in-memory AND in sessionStorage for persistence across navigation
+// Access token is stored in-memory AND in localStorage for persistence across navigation
 const TOKEN_STORAGE_KEY = "guriq_access_token";
 
 let accessToken: string | null = null;
@@ -73,20 +73,20 @@ export function hasToken(): boolean {
 }
 
 /**
- * Set the access token in memory and persist to sessionStorage.
+ * Set the access token in memory and persist to localStorage.
  * @param token The access token to store, or null to clear.
  */
 export function setToken(token: string | null): void {
   accessToken = token;
   if (token) {
     try {
-      sessionStorage.setItem(TOKEN_STORAGE_KEY, token);
+      localStorage.setItem(TOKEN_STORAGE_KEY, token);
     } catch {
-      // sessionStorage might not be available
+      // localStorage might not be available
     }
   } else {
     try {
-      sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+      localStorage.removeItem(TOKEN_STORAGE_KEY);
     } catch {
       // ignore
     }
@@ -94,26 +94,26 @@ export function setToken(token: string | null): void {
 }
 
 /**
- * Restore the access token from sessionStorage (called on initialization).
+ * Restore the access token from localStorage (called on initialization).
  */
 export function restoreToken(): void {
   try {
-    const stored = sessionStorage.getItem(TOKEN_STORAGE_KEY);
+    const stored = localStorage.getItem(TOKEN_STORAGE_KEY);
     if (stored) {
       accessToken = stored;
     }
   } catch {
-    // sessionStorage might not be available
+    // localStorage might not be available
   }
 }
 
 /**
- * Remove the access token from memory and sessionStorage.
+ * Remove the access token from memory and localStorage.
  */
 export function removeToken(): void {
   accessToken = null;
   try {
-    sessionStorage.removeItem(TOKEN_STORAGE_KEY);
+    localStorage.removeItem(TOKEN_STORAGE_KEY);
   } catch {
     // ignore
   }
@@ -157,11 +157,13 @@ async function request<T>(
     headers.Authorization = `Bearer ${token}`;
   }
 
+  console.log(`[api.request] ${options.method || "GET"} ${url}`);
   const response = await fetch(url, {
     ...options,
     credentials: "include",
     headers,
   });
+  console.log(`[api.request] ${options.method || "GET"} ${url} -> ${response.status}`);
 
   // Handle 401: try to refresh the token once
   if (response.status === 401 && token) {

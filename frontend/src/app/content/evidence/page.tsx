@@ -5,18 +5,19 @@ import { ErrorState } from "@/components/ui/error-state";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ComingSoon } from "@/components/ui/coming-soon";
 import { ChevronLeft, CheckCircle, AlertCircle, Clock, Award, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { getEvidence } from "@/lib/api";
 import { EvidenceResponse } from "@/lib/types";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 
 export default function EvidencePage() {
   const [evidence, setEvidence] = useState<EvidenceResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
@@ -27,11 +28,14 @@ export default function EvidencePage() {
     } finally {
       setLoading(false);
     }
-  }
+  }, []);
 
   useEffect(() => {
+    // Initial data fetch on mount is the standard React pattern for client components.
+    // The load function calls setState, but this is intentional for one-time data loading.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
-  }, []);
+  }, [load]);
 
   if (loading) {
     return (
@@ -116,18 +120,19 @@ export default function EvidencePage() {
         </div>
 
         {sortedEvidence.length === 0 ? (
-          <Card>
-            <CardContent className="py-12 text-center">
-              <Award className="mx-auto h-12 w-12 text-slate-300" />
-              <h3 className="mt-4 text-lg font-medium text-slate-900">No evidence yet</h3>
-              <p className="mt-1 text-slate-500">
-                Complete exercises to build your evidence portfolio.
-              </p>
-              <Link href="/content/skills" className="mt-4 inline-block">
-                <Button leftIcon={<ArrowRight className="h-4 w-4" />}>Browse Skills</Button>
-              </Link>
-            </CardContent>
-          </Card>
+          <ComingSoon
+            variant="content"
+            icon={Award}
+            title="Evidence Portfolio — Coming Soon"
+            description="Your completed exercises and scores will appear here. Evidence is private to you and builds your growth portfolio."
+            features={[
+              "Exercise submissions with scores",
+              "Nova's feedback on each attempt",
+              "Progress tracking over time",
+            ]}
+            actionLabel="Start an exercise"
+            actionHref="/content/skills"
+          />
         ) : (
           <div className="space-y-4">
             {sortedEvidence.map((item) => (

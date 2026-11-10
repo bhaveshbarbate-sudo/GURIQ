@@ -4,7 +4,7 @@ interface ProgressBarProps {
   value: number;
   max?: number;
   size?: "sm" | "md";
-  color?: "emerald" | "cyan" | "amber" | "slate";
+  color?: "guriq" | "success" | "warning" | "slate";
   label?: string;
   showPercentage?: boolean;
 }
@@ -13,16 +13,16 @@ export function ProgressBar({
   value,
   max = 100,
   size = "md",
-  color = "emerald",
+  color = "guriq",
   label,
   showPercentage = true,
 }: ProgressBarProps) {
   const percentage = Math.min(100, Math.max(0, (value / max) * 100));
 
   const colors = {
-    emerald: "bg-emerald-500",
-    cyan: "bg-cyan-500",
-    amber: "bg-amber-500",
+    guriq: "bg-guriq",
+    success: "bg-success",
+    warning: "bg-warning",
     slate: "bg-slate-700",
   };
 

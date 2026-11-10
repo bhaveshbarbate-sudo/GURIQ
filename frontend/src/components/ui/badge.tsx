@@ -7,12 +7,12 @@ interface BadgeProps extends React.HTMLAttributes<HTMLSpanElement> {
 
 export function Badge({ children, className, variant = "default", ...props }: BadgeProps) {
   const variants = {
-    default: "bg-emerald-100 text-emerald-800",
-    success: "bg-emerald-100 text-emerald-800",
-    warning: "bg-amber-100 text-amber-800",
-    info: "bg-cyan-100 text-cyan-800",
+    default: "bg-guriq/10 text-guriq",
+    success: "bg-success/10 text-success",
+    warning: "bg-warning/10 text-warning",
+    info: "bg-slate-green/10 text-slate-green",
     neutral: "bg-slate-100 text-slate-700",
-    danger: "bg-rose-100 text-rose-800",
+    danger: "bg-danger/10 text-danger",
   };
 
   return (

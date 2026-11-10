@@ -2,9 +2,7 @@
 
 import { useAuth } from "@/lib/auth";
 import {
-  Award,
   BarChart3,
-  Compass,
   LayoutDashboard,
   ListTodo,
   MessageCircle,
@@ -37,10 +35,10 @@ export function MobileNav() {
               key={item.href}
               href={item.href}
               className={`flex min-w-[4rem] flex-col items-center gap-1 rounded-lg px-2 py-1.5 text-[10px] font-medium transition-colors ${
-                isActive ? "text-emerald-700" : "text-slate-500 hover:text-slate-700"
+                isActive ? "text-guriq" : "text-slate-500 hover:text-slate-700"
               }`}
             >
-              <item.icon size={20} className={isActive ? "text-emerald-600" : "text-slate-400"} />
+              <item.icon size={20} className={isActive ? "text-guriq" : "text-slate-400"} />
               {item.label}
             </Link>
           );

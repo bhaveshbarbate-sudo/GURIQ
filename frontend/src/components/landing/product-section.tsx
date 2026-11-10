@@ -50,7 +50,7 @@ export function ProductSection() {
       <div className="mx-auto max-w-6xl">
         <div className="grid items-end gap-8 lg:grid-cols-[1.2fr_1fr]">
           <Reveal>
-            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">
+            <p className="text-xs font-semibold uppercase tracking-[0.2em] text-guriq">
               What GURIQ does
             </p>
             <h2 className="mt-3 text-balance text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
@@ -68,8 +68,8 @@ export function ProductSection() {
         <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {features.map((feature, index) => (
             <Reveal key={feature.title} delay={(index % 3) * 0.08}>
-              <article className="glass group h-full rounded-2xl p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-[0_20px_48px_rgba(15,23,42,0.08)]">
-                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-50 to-cyan-50 text-emerald-600 ring-1 ring-emerald-100">
+              <article className="qm-glass group h-full rounded-2xl p-6 transition-all duration-300 hover:-translate-y-1 hover:shadow-elevated">
+                <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-guriq/10 text-guriq ring-1 ring-guriq/20">
                   <feature.icon size={20} strokeWidth={2} />
                 </span>
                 <h3 className="mt-4 font-display text-base font-semibold text-slate-900">
@@ -82,8 +82,8 @@ export function ProductSection() {
         </div>
 
         <Reveal delay={0.1} className="mt-10">
-          <div className="glass mx-auto flex max-w-2xl items-center justify-center gap-3 rounded-2xl px-6 py-4 text-center">
-            <MessageCircle size={17} className="shrink-0 text-emerald-600" />
+          <div className="qm-glass mx-auto flex max-w-2xl items-center justify-center gap-3 rounded-2xl px-6 py-4 text-center">
+            <MessageCircle size={17} className="shrink-0 text-guriq" />
             <p className="text-sm text-slate-600">
               Prefer conversation? <span className="font-semibold text-slate-900">Nova is always a
               message away</span> — on the dashboard or the floating assistant.
