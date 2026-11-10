@@ -98,7 +98,7 @@ In Render dashboard → `guriq-backend` service → Environment:
 1. In Render, click **Manual Deploy** → **Deploy latest commit**
 2. Monitor deploy logs closely
 
-### Step 3: Verify Bootstrap Logs
+### Step 3: Verify Bootstrap Logs (First Deployment)
 
 **Expected log output (stderr):**
 
@@ -111,7 +111,8 @@ In Render dashboard → `guriq-backend` service → Environment:
 [BOOTSTRAP] Leaving it enabled allows superuser DDL and bypasses NOBYPASSRLS.
 [BOOTSTRAP] *************************************************************
 ...
-[lifespan] alembic upgrade head OK
+[lifespan] alembic upgrade target=0006_role_arch_nobypassrls bootstrap=True
+[lifespan] alembic upgrade target=0006_role_arch_nobypassrls OK
 ```
 
 **Migration 0006 success indicator:**
@@ -120,25 +121,32 @@ In Render dashboard → `guriq-backend` service → Environment:
 Migration 0006 completed: roles created, ownership transferred, FORCE RLS on user tables only
 ```
 
-**Migration 0007 success indicator:**
-
-```
-Migration 0007 completed successfully
-```
+**CRITICAL: Migration 0007 must NOT appear in first deployment logs.** If you see "Migration 0007 completed successfully" or any 0007-related output, the bootstrap did not stop at 0006 — investigate immediately.
 
 ### Step 4: Immediate Post-Bootstrap Actions
 
-**Within 5 minutes of successful deploy:**
+**Within 5 minutes of successful first deploy:**
 
 1. In Render dashboard → Environment:
    - **Remove** `ALEMBIC_BOOTSTRAP` (delete the variable entirely)
    - Keep `GURIQ_APP_PASSWORD` and `GURIQ_MIGRATION_PASSWORD`
 2. Trigger a **second deploy** (Manual Deploy → Deploy latest commit)
 3. Verify second deploy logs **do NOT contain** `[BOOTSTRAP]` warnings
-4. Verify logs show:
+4. Verify logs show migration using guriq_migration:
    ```
-   [lifespan] alembic upgrade head OK
+   [lifespan] alembic upgrade target=head bootstrap=False
+   [lifespan] alembic upgrade target=head OK
+   Migration 0007 completed successfully
    ```
+
+---
+
+## Two-Deployment Sequence Summary
+
+| Phase | Deployment | ALEMBIC_BOOTSTRAP | Target | Connection Identity | Expected Migrations |
+|-------|------------|-------------------|--------|---------------------|---------------------|
+| 1 | First deploy | `1` (set) | `0006_role_arch_nobypassrls` | postgres superuser (DATABASE_URL) | 0006 ONLY |
+| 2 | Second deploy | **unset/removed** | `head` | guriq_migration | 0007 + any remaining |
 
 ---
 

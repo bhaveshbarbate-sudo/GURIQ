@@ -240,16 +240,29 @@ def _run_alembic_upgrade() -> None:
     if backend_dir not in sys.path:
         sys.path.insert(0, backend_dir)
 
+    # Determine upgrade target based on bootstrap mode
+    # Bootstrap (ALEMBIC_BOOTSTRAP=1): stop at 0006 to create roles with postgres superuser
+    # Normal mode: upgrade to head using guriq_migration role
+    bootstrap_target = "0006_role_arch_nobypassrls"
+    upgrade_target = bootstrap_target if use_bootstrap else "head"
+
     try:
         _alembic_logger.info(
-            "Running alembic upgrade head (config=%s, script_location=%s)",
+            "Running alembic upgrade target=%s bootstrap=%s (config=%s, script_location=%s)",
+            upgrade_target,
+            use_bootstrap,
             alembic_ini,
             alembic_dir,
         )
-        _alembic_command.upgrade(cfg, "head")
+        print(
+            f"[lifespan] alembic upgrade target={upgrade_target} bootstrap={use_bootstrap}",
+            file=sys.stderr,
+            flush=True,
+        )
+        _alembic_command.upgrade(cfg, upgrade_target)
     except Exception as exc:
         raise RuntimeError(
-            f"alembic upgrade head failed: {exc}"
+            f"alembic upgrade to '{upgrade_target}' failed: {exc}"
         ) from exc
 
 
@@ -268,13 +281,15 @@ async def lifespan(app: FastAPI):
     print("[lifespan] startup begin", file=sys.stderr, flush=True)
 
     if not Settings().DEBUG:
-        print("[lifespan] DEBUG=False -> running alembic upgrade head", file=sys.stderr, flush=True)
+        use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
+        target = "0006_role_arch_nobypassrls" if use_bootstrap else "head"
+        print(f"[lifespan] DEBUG=False -> running alembic upgrade target={target} bootstrap={use_bootstrap}", file=sys.stderr, flush=True)
         try:
             _run_alembic_upgrade()
-            print("[lifespan] alembic upgrade head OK", file=sys.stderr, flush=True)
+            print(f"[lifespan] alembic upgrade target={target} OK", file=sys.stderr, flush=True)
         except BaseException as _exc:
             import traceback as _tb
-            print("[lifespan] alembic upgrade head FAILED", file=sys.stderr, flush=True)
+            print(f"[lifespan] alembic upgrade target={target} FAILED", file=sys.stderr, flush=True)
             print(_tb.format_exc(), file=sys.stderr, flush=True)
             raise
     else:
