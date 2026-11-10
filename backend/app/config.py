@@ -39,6 +39,7 @@ class Settings:
             "http://localhost:3000",
             "http://127.0.0.1:3000",
             # Production origins (exact, no wildcards)
+            "https://guriq.vercel.app",
             "https://guriq-frontend-guriq.vercel.app",
             "https://guriq-frontend.vercel.app",
             "https://guriq-frontend-lb4h94cxx-guriq.vercel.app",
