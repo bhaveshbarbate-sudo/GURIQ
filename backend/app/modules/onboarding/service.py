@@ -77,9 +77,13 @@ class OnboardingPersistenceError(OnboardingError):
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _get_session() -> Session:
-    """Return a new database session from the existing SessionLocal factory."""
-    return SessionLocal()
+def _get_session(user: Optional[User] = None) -> Session:
+    """Return a new database session from the existing SessionLocal factory.
+
+    If user is provided, sets RLS context for that user.
+    """
+    from app.database.session import get_user_scoped_session
+    return get_user_scoped_session(user)
 
 
 def _create_onboarding_conversation(session: Session, user: User) -> str:
@@ -146,7 +150,7 @@ def get_state_for_user(user: User) -> OnboardingState:
     if user is None:
         raise ValueError("User must not be None.")
 
-    session: Session = _get_session()
+    session: Session = _get_session(user)
     try:
         state = (
             session.query(OnboardingState)
@@ -218,7 +222,7 @@ def start_onboarding(user: User) -> OnboardingState:
     if user is None:
         raise ValueError("User must not be None.")
 
-    session: Session = _get_session()
+    session: Session = _get_session(user)
     try:
         state = (
             session.query(OnboardingState)
@@ -325,7 +329,7 @@ def advance_onboarding(
             "target_stage must be one of: identity, goal, learning_profile."
         )
 
-    session: Session = _get_session()
+    session: Session = _get_session(user)
     try:
         state = (
             session.query(OnboardingState)
@@ -433,7 +437,7 @@ def complete_onboarding(user: User) -> OnboardingState:
         raise ValueError("User must not be None.")
 
     print("DEBUG: About to get session")
-    session: Session = _get_session()
+    session: Session = _get_session(user)
     print(f"DEBUG: Got session: {session}")
     print(f"DEBUG: Session bind: {session.get_bind()}")
     print(f"DEBUG: Session bind engine URL: {session.get_bind().url}")

@@ -28,9 +28,9 @@ def set_user_context(session: Session, user_id: Optional[int] = None) -> None:
     """
     Set the PostgreSQL session variable for RLS user identification.
 
-    Uses SET LOCAL to ensure the setting is transaction-scoped and automatically
-    cleared when the transaction ends (COMMIT/ROLLBACK), preventing connection
-    pooling leaks.
+    Uses SET (session-scoped) instead of SET LOCAL to persist across transactions
+    within the same session. The context is cleared when the session is closed
+    in get_db()'s finally block, preventing connection pooling leaks.
 
     Args:
         session: SQLAlchemy session to modify
@@ -38,18 +38,18 @@ def set_user_context(session: Session, user_id: Optional[int] = None) -> None:
     """
     # Only execute PostgreSQL-specific RLS context setting
     if not _is_postgresql(session):
-        # SQLite and other dialects don't support SET LOCAL
+        # SQLite and other dialects don't support SET
         # RLS is not used on these databases, so we skip silently
         return
 
     if user_id is not None:
-        # Set the user ID as a transaction-local variable
-        session.execute(text("SET LOCAL app.current_user_id = :user_id"),
+        # Set the user ID as a session-level variable (persists across transactions)
+        session.execute(text("SET app.current_user_id = :user_id"),
                        {"user_id": user_id})
     else:
         # Clear any existing user context - fail-closed approach
         # Setting to empty string will cause casting to integer to fail in policies
-        session.execute(text("SET LOCAL app.current_user_id = ''"))
+        session.execute(text("SET app.current_user_id = ''"))
 
 
 def get_user_context(session: Session) -> Optional[int]:

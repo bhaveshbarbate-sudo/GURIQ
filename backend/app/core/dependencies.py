@@ -170,8 +170,8 @@ def get_db(request: Request = None) -> Generator[Session, None, None]:  # type: 
     Configures RLS context based on the authenticated user from request state.
 
     The session is automatically closed after the request completes.
-    RLS context is set using SET LOCAL for transaction-scoping to prevent
-    connection pooling leaks.
+    RLS context is set using SET (session-scoped) to persist across transactions
+    within the same session. The context is cleared when the session is closed.
 
     This function works in two contexts:
     1. As a FastAPI dependency: FastAPI injects the Request object, and we
@@ -186,9 +186,11 @@ def get_db(request: Request = None) -> Generator[Session, None, None]:  # type: 
     try:
         # Get user ID from request state (set by get_current_user) if request is provided
         user_id = getattr(request.state, 'user_id', None) if request is not None else None
-        # Set the PostgreSQL session variable for RLS (transaction-local) if we have a user_id
+        # Set the PostgreSQL session variable for RLS (session-scoped) if we have a user_id
         if user_id is not None:
             set_user_context(session, user_id)
         yield session
     finally:
+        # Clear RLS context before closing to prevent leakage across pooled connections
+        set_user_context(session, None)
         session.close()

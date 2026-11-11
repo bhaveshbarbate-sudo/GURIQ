@@ -29,7 +29,7 @@ import logging
 from dataclasses import dataclass
 from typing import Optional
 
-from app.core.dependencies import get_db
+from app.database.session import get_user_scoped_session
 from app.modules.ai.context import load_user_context
 from app.modules.ai import extraction
 from app.modules.ai.persistence import (
@@ -161,8 +161,8 @@ def chat(user: User, message: str, conversation_id: Optional[str] = None) -> Cha
     if not isinstance(message, str) or message.strip() == "":
         raise ValueError("message must be a non-empty string.")
 
-    # Get database session
-    db = next(get_db())
+    # Get database session with RLS context for this user
+    db = get_user_scoped_session(user.id)
 
     try:
         # 1. User context.
