@@ -6,8 +6,11 @@ Provides utilities for setting database session context for Row Level Security (
 This module handles setting PostgreSQL session variables that RLS policies can use
 to determine the current user for row-level access control.
 
-Important: Uses SET LOCAL for transaction-scoped context to prevent connection
-pooling leaks. The context is automatically cleared when the transaction ends.
+Important: Uses SET (session-scoped) for context that persists across transactions
+within the same session. The context is explicitly cleared when the session is
+closed (in get_db()'s finally block and get_user_scoped_session() context manager)
+to prevent connection pooling leaks. Context does NOT automatically clear on
+transaction commit/rollback.
 """
 
 from sqlalchemy.orm import Session
@@ -30,7 +33,8 @@ def set_user_context(session: Session, user_id: Optional[int] = None) -> None:
 
     Uses SET (session-scoped) instead of SET LOCAL to persist across transactions
     within the same session. The context is cleared when the session is closed
-    in get_db()'s finally block, preventing connection pooling leaks.
+    in get_db()'s finally block and get_user_scoped_session() context manager,
+    preventing connection pooling leaks.
 
     Args:
         session: SQLAlchemy session to modify

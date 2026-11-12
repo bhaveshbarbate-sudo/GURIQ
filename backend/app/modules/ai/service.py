@@ -279,10 +279,11 @@ def is_nova_ready() -> bool:
     """
     try:
         get_config()
-        db = next(get_db())
+        # Use engine directly for health check (no RLS context needed)
+        from app.database.connection import engine
         from sqlalchemy import text
-        db.execute(text("SELECT 1"))
-        db.close()
+        with engine.connect() as conn:
+            conn.execute(text("SELECT 1"))
         return True
     except Exception:
         return False
@@ -327,8 +328,8 @@ def regenerate_last(user: User, conversation_id: int) -> ChatOutcome:
                     not from the assistant.
         AIServiceError: If the provider call fails.
     """
-    # Get database session
-    db = next(get_db())
+    # Get database session with RLS context for this user
+    db = get_user_scoped_session(user.id)
 
     try:
         # 1. Load conversation and verify ownership.

@@ -35,12 +35,21 @@ ALL_TABLES = sorted(USER_SCOPED_TABLES + GLOBAL_CONTENT_TABLES)
 # Load env for passwords if available
 from dotenv import load_dotenv
 load_dotenv()
-DB_PASS = os.getenv("GURIQ_DB_PASSWORD", "testpass123")
+# Use specific passwords for each role
+DB_PASS_POSTGRES = os.getenv("GURIQ_DB_PASSWORD", "testpass123")
+DB_PASS_APP = os.getenv("GURIQ_APP_PASSWORD", "apppass123")
+DB_PASS_MIGRATION = os.getenv("GURIQ_MIGRATION_PASSWORD", "migpass123")
 
 
 def _make_engine(user: str) -> sqlalchemy.engine.Engine:
     """Create an engine authenticated as the given PostgreSQL role."""
-    url = DB_BASE.replace(f"//{DB_HOST}", f"//{user}:{DB_PASS}@{DB_HOST}", 1)
+    if user == "guriq_migration":
+        password = DB_PASS_MIGRATION
+    elif user == "guriq_app":
+        password = DB_PASS_APP
+    else:
+        password = DB_PASS_POSTGRES
+    url = f"postgresql://{user}:{password}@{DB_HOST}:{DB_PORT}/{DB_NAME}"
     return create_engine(url, pool_pre_ping=True, poolclass=StaticPool)
 
 

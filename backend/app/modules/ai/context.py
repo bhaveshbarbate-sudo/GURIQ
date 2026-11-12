@@ -153,8 +153,7 @@ def load_user_context(user: User) -> UserContext:
 
     # Use user-scoped session for RLS context
     from app.database.session import get_user_scoped_session
-    db = get_user_scoped_session(user)
-    try:
+    with get_user_scoped_session(user) as db:
         profile = get_profile_for_user(user)
         skills_practiced = _load_skills_practiced(db, user.id)
         growth_score, level = _load_user_progress(db, user.id)
@@ -169,5 +168,3 @@ def load_user_context(user: User) -> UserContext:
             growth_score=growth_score,
             level=level,
         )
-    finally:
-        db.close()

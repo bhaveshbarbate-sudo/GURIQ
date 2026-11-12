@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Request, Response
-from fastapi.middleware.cors import CORSMiddleware
+# from fastapi.middleware.cors import CORSMiddleware  # Unused import removed
 from contextlib import asynccontextmanager
 from .config import Settings
 from .api.v1.router import api_router
@@ -551,6 +551,29 @@ class SecureCORSMiddleware:
             await send(message)
 
         await self.app(scope, receive, send_wrapper)
+
+# ---------------------------------------------------------------------------
+# Global exception handler for HTTP errors to ensure CORS headers are added
+# ---------------------------------------------------------------------------
+@app.exception_handler(HTTPException)
+async def http_exception_handler(request: Request, exc: HTTPException):
+    """Return JSON error responses with CORS headers for error cases.
+
+    FastAPI's default error handling bypasses our SecureCORSMiddleware for
+    exceptions, which caused missing `Access-Control-Allow-Origin` on auth
+    failures. This handler mirrors the simple response logic and injects the
+    appropriate CORS headers when an allowed origin is present.
+    """
+    from fastapi.responses import JSONResponse
+
+    response = JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    origin = request.headers.get("origin")
+    # Use the same origin‑validation logic as the middleware
+    if origin and origin in _settings.CORS_ORIGINS:
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
+        response.headers["Access-Control-Allow-Credentials"] = "true"
+    return response
 
 # Replace the middleware
 from app.config import Settings

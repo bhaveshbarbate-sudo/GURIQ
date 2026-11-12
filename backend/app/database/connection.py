@@ -14,6 +14,7 @@ def _make_runtime_engine(url: str) -> object:
     """
     import os
     import sys
+    from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
 
     # Check for bootstrap mode - runtime should NEVER use bootstrap
     use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
@@ -34,22 +35,50 @@ def _make_runtime_engine(url: str) -> object:
             flush=True,
         )
 
+    # Parse URL to extract query parameters
+    parsed = urlparse(url)
+    query_params = parse_qs(parsed.query)
+
+    # Build connect_args from URL query params (e.g., sslmode)
     args: dict = {}
-    if url.startswith("postgresql"):
+    if "sslmode" in query_params:
+        args["sslmode"] = query_params["sslmode"][0]
+    elif url.startswith("postgresql"):
         args["sslmode"] = "require"
+    if "options" in query_params:
+        args["options"] = query_params["options"][0]
+    else:
         args["options"] = "-c statement_timeout=300000"
     # SQLite doesn't support options parameter
 
-    # Replace postgres user with guriq_app for runtime
-    runtime_url = url
+    # Remove query params from URL for user/password substitution
+    # Rebuild URL without query params
+    url_without_query = urlunparse((
+        parsed.scheme,
+        parsed.netloc,
+        parsed.path,
+        parsed.params,
+        '',
+        parsed.fragment
+    ))
+
+    # Replace postgres user with guriq_app for runtime, using GURIQ_APP_PASSWORD
+    runtime_url = url_without_query
+    app_password = os.getenv("GURIQ_APP_PASSWORD")
     if runtime_url.startswith("postgresql://postgres:"):
-        runtime_url = runtime_url.replace("postgresql://postgres:", "postgresql://guriq_app:", 1)
+        # postgresql://postgres:password@host/db -> postgresql://guriq_app:APP_PASSWORD@host/db
+        rest = runtime_url.split("@", 1)[1]
+        runtime_url = f"postgresql://guriq_app:{app_password}@{rest}"
     elif runtime_url.startswith("postgresql://postgres@"):
-        runtime_url = runtime_url.replace("postgresql://postgres@", "postgresql://guriq_app@", 1)
+        # postgresql://postgres@host/db -> postgresql://guriq_app:APP_PASSWORD@host/db
+        rest = runtime_url.split("@", 1)[1]
+        runtime_url = f"postgresql://guriq_app:{app_password}@{rest}"
     elif runtime_url.startswith("postgres://postgres:"):
-        runtime_url = runtime_url.replace("postgres://postgres:", "postgres://guriq_app:", 1)
+        rest = runtime_url.split("@", 1)[1]
+        runtime_url = f"postgres://guriq_app:{app_password}@{rest}"
     elif runtime_url.startswith("postgres://postgres@"):
-        runtime_url = runtime_url.replace("postgres://postgres@", "postgres://guriq_app@", 1)
+        rest = runtime_url.split("@", 1)[1]
+        runtime_url = f"postgres://guriq_app:{app_password}@{rest}"
 
     return create_engine(runtime_url, connect_args=args)
 
@@ -62,6 +91,7 @@ def _make_migration_engine(url: str) -> object:
     """
     import os
     import sys
+    from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
 
     # Check for bootstrap mode - migration engine should warn if bootstrap is active
     use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
@@ -82,22 +112,49 @@ def _make_migration_engine(url: str) -> object:
             flush=True,
         )
 
+    # Parse URL to extract query parameters
+    parsed = urlparse(url)
+    query_params = parse_qs(parsed.query)
+
+    # Build connect_args from URL query params (e.g., sslmode)
     args: dict = {}
-    if url.startswith("postgresql"):
+    if "sslmode" in query_params:
+        args["sslmode"] = query_params["sslmode"][0]
+    elif url.startswith("postgresql"):
         args["sslmode"] = "require"
+    if "options" in query_params:
+        args["options"] = query_params["options"][0]
+    else:
         args["options"] = "-c statement_timeout=600000"
     # SQLite doesn't support options parameter
 
-    # Replace postgres user with guriq_migration for migrations
-    migration_url = url
+    # Remove query params from URL for user/password substitution
+    url_without_query = urlunparse((
+        parsed.scheme,
+        parsed.netloc,
+        parsed.path,
+        parsed.params,
+        '',
+        parsed.fragment
+    ))
+
+    # Replace postgres user with guriq_migration for migrations, using GURIQ_MIGRATION_PASSWORD
+    migration_url = url_without_query
+    migration_password = os.getenv("GURIQ_MIGRATION_PASSWORD")
     if migration_url.startswith("postgresql://postgres:"):
-        migration_url = migration_url.replace("postgresql://postgres:", "postgresql://guriq_migration:", 1)
+        # postgresql://postgres:password@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
+        rest = migration_url.split("@", 1)[1]
+        migration_url = f"postgresql://guriq_migration:{migration_password}@{rest}"
     elif migration_url.startswith("postgresql://postgres@"):
-        migration_url = migration_url.replace("postgresql://postgres@", "postgresql://guriq_migration@", 1)
+        # postgresql://postgres@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
+        rest = migration_url.split("@", 1)[1]
+        migration_url = f"postgresql://guriq_migration:{migration_password}@{rest}"
     elif migration_url.startswith("postgres://postgres:"):
-        migration_url = migration_url.replace("postgres://postgres:", "postgres://guriq_migration:", 1)
+        rest = migration_url.split("@", 1)[1]
+        migration_url = f"postgres://guriq_migration:{migration_password}@{rest}"
     elif migration_url.startswith("postgres://postgres@"):
-        migration_url = migration_url.replace("postgres://postgres@", "postgres://guriq_migration@", 1)
+        rest = migration_url.split("@", 1)[1]
+        migration_url = f"postgres://guriq_migration:{migration_password}@{rest}"
 
     return create_engine(migration_url, connect_args=args)
 

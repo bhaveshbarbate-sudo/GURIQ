@@ -1,4 +1,4 @@
-from datetime import datetime
+﻿from datetime import datetime, timezone
 from sqlalchemy import (
     Column,
     Integer,
@@ -7,24 +7,19 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Boolean,
+    CheckConstraint,
 )
 from sqlalchemy.orm import relationship
 
 from app.database.base import Base
 
 
-class RefreshToken(Base):
-    """
-    Refresh token model for JWT refresh token rotation.
+# ---------------------------------------------------------------------------
+# Verification Token - for email verification (single-use, 60s expiry)
+# ---------------------------------------------------------------------------
 
-    Security design:
-    - Only the hash of the refresh token is stored (never the raw token)
-    - Tokens are associated with a user via foreign key
-    - Token family/session tracking enables reuse detection
-    - Rotation replaces old tokens with new ones atomically
-    - Revoked/expired tokens cannot be used again
-    """
-    __tablename__ = "refresh_tokens"
+class VerificationToken(Base):
+    __tablename__ = "verification_tokens"
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(
@@ -36,22 +31,51 @@ class RefreshToken(Base):
     token_hash = Column(String(255), nullable=False, unique=True, index=True)
     family_id = Column(String(64), nullable=False, index=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
-    expires_at = Column(DateTime, nullable=False, index=True)
+    expires_at = Column(DateTime, nullable=False)
+    revoked_at = Column(DateTime, nullable=True)
+    user_agent = Column(String(500), nullable=True)
+    created_ip = Column(String(45), nullable=True)
+
+    user = relationship("User", backref="verification_tokens")
+
+    __table_args__ = (
+        CheckConstraint("expires_at > created_at", name="ck_verification_expires_after_created"),
+        Index("ix_verification_user_family", "user_id", "family_id"),
+        Index("ix_verification_active", "user_id", "revoked_at", "expires_at"),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Password Reset Token - for password reset (single-use, 60s expiry)
+# ---------------------------------------------------------------------------
+
+class PasswordResetToken(Base):
+    __tablename__ = "password_reset_tokens"
+
+    id = Column(Integer, primary_key=True, index=True)
+    user_id = Column(
+        Integer,
+        ForeignKey("users.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    token_hash = Column(String(255), nullable=False, unique=True, index=True)
+    family_id = Column(String(64), nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    expires_at = Column(DateTime, nullable=False)
     revoked_at = Column(DateTime, nullable=True)
     replaced_by_id = Column(
         Integer,
-        ForeignKey("refresh_tokens.id", ondelete="SET NULL"),
+        ForeignKey("password_reset_tokens.id", ondelete="SET NULL"),
         nullable=True,
     )
     user_agent = Column(String(500), nullable=True)
-    created_ip = Column(String(45), nullable=True)  # IPv4/IPv6
+    created_ip = Column(String(45), nullable=True)
 
-    # Relationships
-    user = relationship("User", backref="refresh_tokens")
-    replaced_by = relationship("RefreshToken", remote_side=[id])
+    user = relationship("User", backref="password_reset_tokens")
 
-    # Composite indexes for common queries
     __table_args__ = (
-        Index("ix_refresh_tokens_user_family", "user_id", "family_id"),
-        Index("ix_refresh_tokens_user_active", "user_id", "revoked_at", "expires_at"),
+        CheckConstraint("expires_at > created_at", name="ck_reset_expires_after_created"),
+        Index("ix_reset_user_family", "user_id", "family_id"),
+        Index("ix_reset_active", "user_id", "revoked_at", "expires_at"),
     )

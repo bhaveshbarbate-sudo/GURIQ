@@ -86,16 +86,57 @@ if database_url:
             )
             # Use the postgres superuser URL (no rewrite)
         else:
-            migration_url = database_url
+            # Rewrite URL to use guriq_migration role with GURIQ_MIGRATION_PASSWORD
+            from urllib.parse import urlparse, parse_qs, urlunparse
+
+            # Parse URL to extract query parameters
+            parsed = urlparse(database_url)
+            query_params = parse_qs(parsed.query)
+
+            # Build connect_args from URL query params (e.g., sslmode)
+            # This will be passed via config to engine_from_config
+            connect_args = {}
+            if "sslmode" in query_params:
+                connect_args["sslmode"] = query_params["sslmode"][0]
+            elif database_url.startswith('postgresql'):
+                connect_args["sslmode"] = "require"
+            if "options" in query_params:
+                connect_args["options"] = query_params["options"][0]
+            else:
+                connect_args["options"] = "-c statement_timeout=600000"
+
+            # Remove query params from URL for user/password substitution
+            url_without_query = urlunparse((
+                parsed.scheme,
+                parsed.netloc,
+                parsed.path,
+                parsed.params,
+                '',
+                parsed.fragment
+            ))
+
+            # Rewrite URL to use guriq_migration role with GURIQ_MIGRATION_PASSWORD
+            migration_password = os.getenv("GURIQ_MIGRATION_PASSWORD")
+            migration_url = url_without_query
             if migration_url.startswith('postgresql://postgres:'):
-                migration_url = migration_url.replace('postgresql://postgres:', 'postgresql://guriq_migration:', 1)
+                # postgresql://postgres:password@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
+                rest = migration_url.split("@", 1)[1]
+                migration_url = f'postgresql://guriq_migration:{migration_password}@{rest}'
             elif migration_url.startswith('postgresql://postgres@'):
-                migration_url = migration_url.replace('postgresql://postgres@', 'postgresql://guriq_migration@', 1)
+                # postgresql://postgres@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
+                rest = migration_url.split("@", 1)[1]
+                migration_url = f'postgresql://guriq_migration:{migration_password}@{rest}'
             elif migration_url.startswith('postgres://postgres:'):
-                migration_url = migration_url.replace('postgres://postgres:', 'postgres://guriq_migration:', 1)
+                rest = migration_url.split("@", 1)[1]
+                migration_url = f'postgres://guriq_migration:{migration_password}@{rest}'
             elif migration_url.startswith('postgres://postgres@'):
-                migration_url = migration_url.replace('postgres://postgres@', 'postgres://guriq_migration@', 1)
+                rest = migration_url.split("@", 1)[1]
+                migration_url = f'postgres://guriq_migration:{migration_password}@{rest}'
             database_url = migration_url
+
+            # Store connect_args in the section dict for engine_from_config to pick up
+            # We'll set this in run_migrations_online
+            # Don't store as JSON string in config - configparser breaks it
     config.set_main_option('sqlalchemy.url', database_url)
 
 # add your model's MetaData object here

@@ -77,13 +77,14 @@ class OnboardingPersistenceError(OnboardingError):
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _get_session(user: Optional[User] = None) -> Session:
+def _get_session(user: Optional[User] = None):
     """Return a new database session from the existing SessionLocal factory.
 
     If user is provided, sets RLS context for that user.
+    Returns a context manager that yields the session.
     """
     from app.database.session import get_user_scoped_session
-    return get_user_scoped_session(user)
+    return get_user_scoped_session(user.id if user else None)
 
 
 def _create_onboarding_conversation(session: Session, user: User) -> str:
@@ -150,42 +151,40 @@ def get_state_for_user(user: User) -> OnboardingState:
     if user is None:
         raise ValueError("User must not be None.")
 
-    session: Session = _get_session(user)
-    try:
-        state = (
-            session.query(OnboardingState)
-            .filter(OnboardingState.user_id == user.id)
-            .first()
-        )
-        if state is None:
-            state = OnboardingState(
-                user_id=user.id,
-                status=ONBOARDING_STATUS_NOT_STARTED,
-                current_stage=None,
-                conversation_id=None,
-                started_at=None,
-                completed_at=None,
-            )
-            session.add(state)
-            try:
-                session.commit()
-            except SQLAlchemyError:
-                session.rollback()
-                raise OnboardingPersistenceError(
-                    "Failed to persist onboarding state."
-                )
-            session.refresh(state)
-        return state
-    except OnboardingPersistenceError:
-        raise
-    except SQLAlchemyError:
+    with _get_session(user) as session:
         try:
-            session.rollback()
-        except Exception:
-            pass
-        raise OnboardingPersistenceError("Failed to load onboarding state.")
-    finally:
-        session.close()
+            state = (
+                session.query(OnboardingState)
+                .filter(OnboardingState.user_id == user.id)
+                .first()
+            )
+            if state is None:
+                state = OnboardingState(
+                    user_id=user.id,
+                    status=ONBOARDING_STATUS_NOT_STARTED,
+                    current_stage=None,
+                    conversation_id=None,
+                    started_at=None,
+                    completed_at=None,
+                )
+                session.add(state)
+                try:
+                    session.commit()
+                except SQLAlchemyError:
+                    session.rollback()
+                    raise OnboardingPersistenceError(
+                        "Failed to persist onboarding state."
+                    )
+                session.refresh(state)
+            return state
+        except OnboardingPersistenceError:
+            raise
+        except SQLAlchemyError:
+            try:
+                session.rollback()
+            except Exception:
+                pass
+            raise OnboardingPersistenceError("Failed to load onboarding state.")
 
 
 # ---------------------------------------------------------------------------
@@ -222,62 +221,60 @@ def start_onboarding(user: User) -> OnboardingState:
     if user is None:
         raise ValueError("User must not be None.")
 
-    session: Session = _get_session(user)
-    try:
-        state = (
-            session.query(OnboardingState)
-            .filter(OnboardingState.user_id == user.id)
-            .first()
-        )
-        if state is None:
-            state = OnboardingState(
-                user_id=user.id,
-                status=ONBOARDING_STATUS_NOT_STARTED,
-                current_stage=None,
-                conversation_id=None,
-                started_at=None,
-                completed_at=None,
+    with _get_session(user) as session:
+        try:
+            state = (
+                session.query(OnboardingState)
+                .filter(OnboardingState.user_id == user.id)
+                .first()
             )
-            session.add(state)
-            session.flush()
+            if state is None:
+                state = OnboardingState(
+                    user_id=user.id,
+                    status=ONBOARDING_STATUS_NOT_STARTED,
+                    current_stage=None,
+                    conversation_id=None,
+                    started_at=None,
+                    completed_at=None,
+                )
+                session.add(state)
+                session.flush()
 
-        if state.status == ONBOARDING_STATUS_COMPLETED:
-            raise InvalidOnboardingTransition(
-                "Onboarding has already been completed."
-            )
+            if state.status == ONBOARDING_STATUS_COMPLETED:
+                raise InvalidOnboardingTransition(
+                    "Onboarding has already been completed."
+                )
 
-        if state.status == ONBOARDING_STATUS_IN_PROGRESS:
-            # Idempotent: return existing state unchanged.
-            session.commit()
+            if state.status == ONBOARDING_STATUS_IN_PROGRESS:
+                # Idempotent: return existing state unchanged.
+                session.commit()
+                session.refresh(state)
+                return state
+
+            # Transition not_started -> in_progress.
+            state.status = ONBOARDING_STATUS_IN_PROGRESS
+            state.current_stage = ONBOARDING_STAGE_IDENTITY
+            state.conversation_id = _create_onboarding_conversation(session, user)
+            state.started_at = datetime.utcnow()
+            state.completed_at = None
+
+            try:
+                session.commit()
+            except Exception as e:
+                session.rollback()
+                print(f"ERROR: Exception in onboarding operation: {e}")
+                logger.error(f"ERROR: Exception in onboarding operation: {e}")
+                raise
             session.refresh(state)
             return state
-
-        # Transition not_started -> in_progress.
-        state.status = ONBOARDING_STATUS_IN_PROGRESS
-        state.current_stage = ONBOARDING_STAGE_IDENTITY
-        state.conversation_id = _create_onboarding_conversation(session, user)
-        state.started_at = datetime.utcnow()
-        state.completed_at = None
-
-        try:
-            session.commit()
-        except Exception as e:
-            session.rollback()
-            print(f"ERROR: Exception in onboarding operation: {e}")
-            logger.error(f"ERROR: Exception in onboarding operation: {e}")
+        except (InvalidOnboardingTransition, OnboardingPersistenceError):
             raise
-        session.refresh(state)
-        return state
-    except (InvalidOnboardingTransition, OnboardingPersistenceError):
-        raise
-    except SQLAlchemyError:
-        try:
-            session.rollback()
-        except Exception:
-            pass
-        raise OnboardingPersistenceError("Failed to start onboarding.")
-    finally:
-        session.close()
+        except SQLAlchemyError:
+            try:
+                session.rollback()
+            except Exception:
+                pass
+            raise OnboardingPersistenceError("Failed to start onboarding.")
 
 
 # ---------------------------------------------------------------------------
@@ -329,76 +326,74 @@ def advance_onboarding(
             "target_stage must be one of: identity, goal, learning_profile."
         )
 
-    session: Session = _get_session(user)
-    try:
-        state = (
-            session.query(OnboardingState)
-            .filter(OnboardingState.user_id == user.id)
-            .first()
-        )
-        if state is None:
-            state = OnboardingState(
-                user_id=user.id,
-                status=ONBOARDING_STATUS_NOT_STARTED,
-                current_stage=None,
-                conversation_id=None,
-                started_at=None,
-                completed_at=None,
+    with _get_session(user) as session:
+        try:
+            state = (
+                session.query(OnboardingState)
+                .filter(OnboardingState.user_id == user.id)
+                .first()
             )
-            session.add(state)
-            session.flush()
-
-        if state.status == ONBOARDING_STATUS_COMPLETED:
-            raise InvalidOnboardingTransition(
-                "Onboarding has already been completed."
-            )
-
-        # If not yet started, start it first.
-        if state.status == ONBOARDING_STATUS_NOT_STARTED:
-            state.status = ONBOARDING_STATUS_IN_PROGRESS
-            state.current_stage = ONBOARDING_STAGE_IDENTITY
-            state.conversation_id = _create_onboarding_conversation(session, user)
-            state.started_at = datetime.utcnow()
-            state.completed_at = None
-
-        # Determine the next stage.
-        if target_stage is None:
-            next_stage = _next_stage(state.current_stage)
-        else:
-            # Validate that target_stage is at or after current_stage.
-            current_idx = (
-                ONBOARDING_STAGE_ORDER.index(state.current_stage)
-                if state.current_stage in ONBOARDING_STAGE_ORDER
-                else -1
-            )
-            target_idx = ONBOARDING_STAGE_ORDER.index(target_stage)
-            if target_idx < current_idx:
-                raise InvalidOnboardingTransition(
-                    "Cannot move onboarding backwards."
+            if state is None:
+                state = OnboardingState(
+                    user_id=user.id,
+                    status=ONBOARDING_STATUS_NOT_STARTED,
+                    current_stage=None,
+                    conversation_id=None,
+                    started_at=None,
+                    completed_at=None,
                 )
-            next_stage = target_stage
+                session.add(state)
+                session.flush()
 
-        state.current_stage = next_stage
+            if state.status == ONBOARDING_STATUS_COMPLETED:
+                raise InvalidOnboardingTransition(
+                    "Onboarding has already been completed."
+                )
 
-        try:
-            session.commit()
-        except Exception as e:
-            session.rollback()
-            print(f"ERROR: Exception in onboarding operation: {e}")
-            logger.error(f"ERROR: Exception in onboarding operation: {e}")
+            # If not yet started, start it first.
+            if state.status == ONBOARDING_STATUS_NOT_STARTED:
+                state.status = ONBOARDING_STATUS_IN_PROGRESS
+                state.current_stage = ONBOARDING_STAGE_IDENTITY
+                state.conversation_id = _create_onboarding_conversation(session, user)
+                state.started_at = datetime.utcnow()
+                state.completed_at = None
+
+            # Determine the next stage.
+            if target_stage is None:
+                next_stage = _next_stage(state.current_stage)
+            else:
+                # Validate that target_stage is at or after current_stage.
+                current_idx = (
+                    ONBOARDING_STAGE_ORDER.index(state.current_stage)
+                    if state.current_stage in ONBOARDING_STAGE_ORDER
+                    else -1
+                )
+                target_idx = ONBOARDING_STAGE_ORDER.index(target_stage)
+                if target_idx < current_idx:
+                    raise InvalidOnboardingTransition(
+                        "Cannot move onboarding backwards."
+                    )
+                next_stage = target_stage
+
+            state.current_stage = next_stage
+
+            try:
+                session.commit()
+            except Exception as e:
+                session.rollback()
+                print(f"ERROR: Exception in onboarding operation: {e}")
+                logger.error(f"ERROR: Exception in onboarding operation: {e}")
+                raise
+            session.refresh(state)
+            return state
+        except (InvalidOnboardingTransition, OnboardingPersistenceError):
             raise
-        session.refresh(state)
-        return state
-    except (InvalidOnboardingTransition, OnboardingPersistenceError):
-        raise
-    except SQLAlchemyError:
-        try:
-            session.rollback()
-        except Exception:
-            pass
-        raise OnboardingPersistenceError("Failed to advance onboarding.")
-    finally:
-        session.close()
+        except SQLAlchemyError:
+            try:
+                session.rollback()
+            except Exception:
+                pass
+            raise OnboardingPersistenceError("Failed to advance onboarding.")
 
 
 # ---------------------------------------------------------------------------
@@ -437,71 +432,69 @@ def complete_onboarding(user: User) -> OnboardingState:
         raise ValueError("User must not be None.")
 
     print("DEBUG: About to get session")
-    session: Session = _get_session(user)
-    print(f"DEBUG: Got session: {session}")
-    print(f"DEBUG: Session bind: {session.get_bind()}")
-    print(f"DEBUG: Session bind engine URL: {session.get_bind().url}")
-    from sqlalchemy import inspect
-    bind = session.get_bind()
-    inspector = inspect(bind)
-    tables = inspector.get_table_names()
-    print(f"DEBUG: Tables in bind: {tables}")
-    try:
-        state = (
-            session.query(OnboardingState)
-            .filter(OnboardingState.user_id == user.id)
-            .first()
-        )
-        if state is None:
-            state = OnboardingState(
-                user_id=user.id,
-                status=ONBOARDING_STATUS_NOT_STARTED,
-                current_stage=None,
-                conversation_id=None,
-                started_at=None,
-                completed_at=None,
+    with _get_session(user) as session:
+        print(f"DEBUG: Got session: {session}")
+        print(f"DEBUG: Session bind: {session.get_bind()}")
+        print(f"DEBUG: Session bind engine URL: {session.get_bind().url}")
+        from sqlalchemy import inspect
+        bind = session.get_bind()
+        inspector = inspect(bind)
+        tables = inspector.get_table_names()
+        print(f"DEBUG: Tables in bind: {tables}")
+        try:
+            state = (
+                session.query(OnboardingState)
+                .filter(OnboardingState.user_id == user.id)
+                .first()
             )
-            session.add(state)
-            session.flush()
+            if state is None:
+                state = OnboardingState(
+                    user_id=user.id,
+                    status=ONBOARDING_STATUS_NOT_STARTED,
+                    current_stage=None,
+                    conversation_id=None,
+                    started_at=None,
+                    completed_at=None,
+                )
+                session.add(state)
+                session.flush()
 
-        if state.status == ONBOARDING_STATUS_COMPLETED:
-            # Idempotent: return existing state unchanged.
-            session.commit()
+            if state.status == ONBOARDING_STATUS_COMPLETED:
+                # Idempotent: return existing state unchanged.
+                session.commit()
+                session.refresh(state)
+                return state
+
+            # Transition to completed.
+            state.status = ONBOARDING_STATUS_COMPLETED
+            state.completed_at = datetime.utcnow()
+            # If we were not_started, also set started_at for consistency.
+            if state.started_at is None:
+                state.started_at = state.completed_at
+            # If current_stage is None, set it to the last stage so the
+            # response is well-formed.
+            if state.current_stage is None:
+                state.current_stage = ONBOARDING_STAGE_LEARNING_PROFILE
+
+            try:
+                session.commit()
+            except Exception as e:
+                session.rollback()
+                print(f"ERROR: Exception in onboarding operation: {e}")
+                logger.error(f"ERROR: Exception in onboarding operation: {e}")
+                raise
             session.refresh(state)
             return state
-
-        # Transition to completed.
-        state.status = ONBOARDING_STATUS_COMPLETED
-        state.completed_at = datetime.utcnow()
-        # If we were not_started, also set started_at for consistency.
-        if state.started_at is None:
-            state.started_at = state.completed_at
-        # If current_stage is None, set it to the last stage so the
-        # response is well-formed.
-        if state.current_stage is None:
-            state.current_stage = ONBOARDING_STAGE_LEARNING_PROFILE
-
-        try:
-            session.commit()
-        except Exception as e:
-            session.rollback()
-            print(f"ERROR: Exception in onboarding operation: {e}")
-            logger.error(f"ERROR: Exception in onboarding operation: {e}")
+        except OnboardingPersistenceError:
             raise
-        session.refresh(state)
-        return state
-    except OnboardingPersistenceError:
-        raise
-    except SQLAlchemyError as e:
-        try:
-            session.rollback()
-        except Exception:
-            pass
-        print(f"ERROR: SQLAlchemyError in complete_onboarding: {type(e).__name__}: {e}")
-        logger.error(f"ERROR: SQLAlchemyError in complete_onboarding: {type(e).__name__}: {e}")
-        raise OnboardingPersistenceError("Failed to complete onboarding.") from e
-    finally:
-        session.close()
+        except SQLAlchemyError as e:
+            try:
+                session.rollback()
+            except Exception:
+                pass
+            print(f"ERROR: SQLAlchemyError in complete_onboarding: {type(e).__name__}: {e}")
+            logger.error(f"ERROR: SQLAlchemyError in complete_onboarding: {type(e).__name__}: {e}")
+            raise OnboardingPersistenceError("Failed to complete onboarding.") from e
 
 
 # ---------------------------------------------------------------------------
