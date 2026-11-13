@@ -7,7 +7,6 @@ services:
     rootDir: backend
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn app.main:app --host 0.0.0.0 --port ${PORT}
-    healthCheckPath: /api/v1/health
     envVars:
       - key: DATABASE_URL
         sync: false
@@ -16,17 +15,64 @@ services:
       - key: FREELLM_API_KEY
         sync: false
       - key: FREELLM_API_BASE
-        value: https://freellmapi-bhavesh.onrender.com/v1
+        value: "https://freellmapi-bhavesh.onrender.com/v1"
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GURIQ_MIGRATION_PASSWORD
+        sync: false
+      - key: AI_PROVIDER
+        value: "freellmapi"
+      - key: AI_MODEL
+        value: "command-a-reasoning"
+      - key: AI_TEMPERATURE
+        value: "0.7"
+      - key: AI_MAX_TOKENS
+        value: "1000"
+      - key: AI_TIMEOUT_SECONDS
+        value: "30"
       - key: AUTH_COOKIE_SECURE
         value: "true"
-      - key: AI_PROVIDER
-        value: freellmapi
+      - key: AUTH_COOKIE_SAMESITE
+        value: "lax"
+      - key: AUTH_COOKIE_DOMAIN
+        value: ""
+      - key: AUTH_COOKIE_PATH
+        value: "/"
       - key: CORS_ORIGINS
-        value: https://guriq.vercel.app,https://guriq-kxrjogwyf-guriq.vercel.app,https://guriq-frontend-guriq.vercel.app,https://guriq-frontend.vercel.app,https://guriq-frontend-lb4h94cxx-guriq.vercel.app
+        value: "https://guriq.vercel.app,https://guriq-frontend.vercel.app,https://guriq-frontend-guriq.vercel.app"
       - key: DEBUG
         value: "false"
-# P0.7: a second, byte-identical service named `guriq-backend-fixed` was
-# declared here. It duplicated the entire backend, doubled free-tier quota
-# consumption, and made it ambiguous which deployment was canonical.
-# `guriq-backend` is the canonical service (it is the one referenced by
-# CORS defaults and by backend/app/config.py), so only it remains.
+      - key: RATE_LIMIT_ENABLED
+        value: "true"
+      - key: RATE_LIMIT_AI_PER_MINUTE
+        value: "10"
+      - key: RATE_LIMIT_AI_PER_HOUR
+        value: "30"
+      - key: RATE_LIMIT_AUTH_PER_MINUTE
+        value: "10"
+      - key: RATE_LIMIT_GENERAL_PER_MINUTE
+        value: "60"
+      - key: AI_MODEL_NOVA_CONVERSATION
+        value: "command-a-reasoning"
+      - key: AI_MODEL_ROADMAP
+        value: "agnes-2.5-flash"
+      - key: AI_MODEL_MISSION
+        value: "command-a-reasoning"
+      - key: AI_MODEL_REFLECTION
+        value: "gpt-oss:20b"
+      - key: AI_MODEL_STRUCTURED_OUTPUT
+        value: "agnes-2.5-flash"
+      - key: AI_MODEL_SAFETY
+        value: "gpt-oss:20b"
+      - key: AI_MODEL_FALLBACK
+        value: "gpt-oss:20b"
+      - key: EMBEDDING_PROVIDER
+        value: "mock"
+      - key: EMBEDDING_MODEL
+        value: "text-embedding-3-small"
+      - key: EMBEDDING_DIMENSION
+        value: "1536"
+      - key: REFRESH_TOKEN_EXPIRE_DAYS
+        value: "30"
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "30"
