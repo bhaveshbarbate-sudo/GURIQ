@@ -44,6 +44,13 @@ if database_url:
         # In bootstrap mode, we must preserve the postgres superuser URL for role creation
         use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
 
+        # Also check if main.py already set sqlalchemy.url with postgres superuser
+        # (main.py runs before env.py is loaded and sets the URL for bootstrap mode)
+        existing_url = config.get_main_option('sqlalchemy.url')
+        if existing_url and 'postgres:' in existing_url and 'guriq_migration' not in existing_url:
+            # main.py already set bootstrap URL - respect it
+            use_bootstrap = True
+
         # Parse URL to extract query parameters
         parsed = urlparse(database_url)
         query_params = parse_qs(parsed.query)
