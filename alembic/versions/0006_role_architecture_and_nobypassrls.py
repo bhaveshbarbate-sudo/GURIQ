@@ -1,7 +1,9 @@
--- Migration 0006: Establish secure role architecture with NOBYPASSRLS
--- Executed as a temporary superuser (bootstrap)
+"""Migration 0006: Establish secure role architecture with NOBYPASSRLS
 
-revision = '0006_role_architecture_and_nobypassrls'
+Executed as a temporary superuser (bootstrap)
+"""
+
+revision = '0006_role_arch_nobypassrls'
 down_revision = '0005_fix_evidence_rls_cast'
 
 import sqlalchemy as sa
@@ -13,30 +15,29 @@ def upgrade():
     conn = op.get_bind()
 
     # 1. Create guriq_app role (runtime, NOBYPASSRLS)
-    op.execute("""
+    # Only create if it doesn't exist - don't try to alter (requires CREATEROLE/ADMIN OPTION)
+    app_password = os.getenv('GURIQ_APP_PASSWORD')
+    op.execute(sa.text("""
         DO $$
         BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'guriq_app') THEN
                 CREATE ROLE guriq_app LOGIN PASSWORD :app_password NOBYPASSRLS NOINHERIT;
-            ELSE
-                ALTER ROLE guriq_app WITH PASSWORD :app_password NOBYPASSRLS NOINHERIT;
             END IF;
         END;
         $$;
-    """, {'app_password': os.getenv('GURIQ_APP_PASSWORD')})
+    """).bindparams(app_password=app_password))
 
     # 2. Create guriq_migration role (migrations, NOBYPASSRLS)
-    op.execute("""
+    migration_password = os.getenv('GURIQ_MIGRATION_PASSWORD')
+    op.execute(sa.text("""
         DO $$
         BEGIN
             IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'guriq_migration') THEN
                 CREATE ROLE guriq_migration LOGIN PASSWORD :migration_password NOBYPASSRLS NOINHERIT;
-            ELSE
-                ALTER ROLE guriq_migration WITH PASSWORD :migration_password NOBYPASSRLS NOINHERIT;
             END IF;
         END;
         $$;
-    """, {'migration_password': os.getenv('GURIQ_MIGRATION_PASSWORD')})
+    """).bindparams(migration_password=migration_password))
 
     # 3. Grant schema usage to both roles
     op.execute("GRANT USAGE ON SCHEMA public TO guriq_app;")
@@ -52,11 +53,15 @@ def upgrade():
     for seq in sequences:
         op.execute(f"ALTER SEQUENCE {seq[0]} OWNER TO guriq_migration;")
 
+    # Only transfer ownership of user-defined functions (not system functions)
+    # Filter out functions owned by postgres or system schemas
     functions = conn.execute(sa.text("""
-        SELECT proname, oidvectortypes(proargtypes) as args
-        FROM pg_proc
-        WHERE pronamespace = (SELECT oid FROM pg_namespace WHERE nspname = 'public')
-          AND prokind = 'f'
+        SELECT p.proname, pg_get_function_identity_arguments(p.oid) as args
+        FROM pg_proc p
+        JOIN pg_namespace n ON p.pronamespace = n.oid
+        WHERE n.nspname = 'public'
+          AND p.prokind = 'f'
+          AND p.proowner != (SELECT oid FROM pg_roles WHERE rolname = 'postgres')
     """)).fetchall()
     for func in functions:
         func_name = func[0]
@@ -66,8 +71,11 @@ def upgrade():
     # 5. Grant DDL privileges to guriq_migration
     op.execute("GRANT CREATE ON SCHEMA public TO guriq_migration;")
     op.execute("GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO guriq_migration;")
+    # Grant ALL SEQUENCES instead of USAGE - USAGE doesn't allow guriq_app to use nextval()
     op.execute("GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO guriq_migration;")
     op.execute("GRANT ALL PRIVILEGES ON ALL FUNCTIONS IN SCHEMA public TO guriq_migration;")
+    # Also grant USAGE on sequences to guriq_app
+    op.execute("GRANT USAGE ON ALL SEQUENCES IN SCHEMA public TO guriq_app;")
 
     # 6. Grant CRUD to guriq_app on USER-SCOPED tables only
     user_scoped_tables = [

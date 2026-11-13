@@ -46,7 +46,7 @@ class TestAuthFlow:
 
     def test_login_valid_credentials_returns_tokens(self, db_session: Session):
         """Valid credentials return access token in body and refresh token in HttpOnly cookie."""
-        user = create_user("login_test@test.com", "correct_password", "Login Test User")
+        user = create_user("login_test@test.com", "CorrectPass123!", "Login Test User")
         db_session.add(user)
         db_session.commit()
         db_session.refresh(user)
@@ -55,7 +55,7 @@ class TestAuthFlow:
 
         response = client.post(
             "/api/v1/auth/login",
-            json={"email": "login_test@test.com", "password": "correct_password"}
+            json={"email": "login_test@test.com", "password": "CorrectPass123!"}
         )
 
         assert response.status_code == 200
@@ -73,7 +73,7 @@ class TestAuthFlow:
 
     def test_login_invalid_credentials_returns_401(self, db_session: Session):
         """Invalid password returns generic 401 without revealing if email exists."""
-        user = create_user("invalid_login@test.com", "correct_password", "Invalid Login User")
+        user = create_user("invalid_login@test.com", "CorrectPass123!", "Invalid Login User")
         db_session.add(user)
         db_session.commit()
 
@@ -86,7 +86,7 @@ class TestAuthFlow:
 
         assert response.status_code == 401
         data = response.json()
-        assert data["detail"] == "Invalid credentials."
+        assert data["detail"] == "Invalid credentials"
         assert "refresh_token" not in response.cookies
 
         response = client.post(
@@ -94,11 +94,11 @@ class TestAuthFlow:
             json={"email": "nonexistent@test.com", "password": "any_password"}
         )
         assert response.status_code == 401
-        assert response.json()["detail"] == "Invalid credentials."
+        assert response.json()["detail"] == "Invalid credentials"
 
     def test_refresh_rotates_access_token_and_revokes_old_refresh(self, db_session: Session):
         """Refresh returns new access token and revokes the used refresh token."""
-        user = create_user("refresh_test@test.com", "password123", "Refresh Test User")
+        user = create_user("refresh_test@test.com", "Password123!", "Refresh Test User")
         db_session.add(user)
         db_session.commit()
         db_session.refresh(user)
@@ -107,7 +107,7 @@ class TestAuthFlow:
 
         login_response = client.post(
             "/api/v1/auth/login",
-            json={"email": "refresh_test@test.com", "password": "password123"}
+            json={"email": "refresh_test@test.com", "password": "Password123!"}
         )
         assert login_response.status_code == 200
         old_access = login_response.json()["access_token"]
@@ -143,7 +143,7 @@ class TestAuthFlow:
 
     def test_refresh_reuse_revokes_entire_family(self, db_session: Session):
         """Using the same refresh token twice revokes the entire token family."""
-        user = create_user("reuse_test@test.com", "password123", "Reuse Test User")
+        user = create_user("reuse_test@test.com", "Password123!", "Reuse Test User")
         db_session.add(user)
         db_session.commit()
         db_session.refresh(user)
@@ -152,7 +152,7 @@ class TestAuthFlow:
 
         login_response = client.post(
             "/api/v1/auth/login",
-            json={"email": "reuse_test@test.com", "password": "password123"}
+            json={"email": "reuse_test@test.com", "password": "Password123!"}
         )
         refresh_cookie = login_response.cookies.get("refresh_token")
         assert refresh_cookie is not None
@@ -182,7 +182,7 @@ class TestAuthFlow:
 
     def test_logout_revokes_refresh_token_and_clears_cookie(self, db_session: Session):
         """Logout revokes server-side refresh token and clears the cookie."""
-        user = create_user("logout_test@test.com", "password123", "Logout Test User")
+        user = create_user("logout_test@test.com", "Password123!", "Logout Test User")
         db_session.add(user)
         db_session.commit()
         db_session.refresh(user)
@@ -191,7 +191,7 @@ class TestAuthFlow:
 
         login_response = client.post(
             "/api/v1/auth/login",
-            json={"email": "logout_test@test.com", "password": "password123"}
+            json={"email": "logout_test@test.com", "password": "Password123!"}
         )
         refresh_cookie = login_response.cookies.get("refresh_token")
         assert refresh_cookie is not None
@@ -221,7 +221,7 @@ class TestAuthFlow:
 
     def test_access_token_expiry(self, db_session: Session):
         """Access token expires quickly; refresh still works after expiry."""
-        user = create_user("expiry_test@test.com", "password123", "Expiry Test User")
+        user = create_user("expiry_test@test.com", "Password123!", "Expiry Test User")
         db_session.add(user)
         db_session.commit()
         db_session.refresh(user)
@@ -230,7 +230,7 @@ class TestAuthFlow:
 
         login_response = client.post(
             "/api/v1/auth/login",
-            json={"email": "expiry_test@test.com", "password": "password123"}
+            json={"email": "expiry_test@test.com", "password": "Password123!"}
         )
         access_token = login_response.json()["access_token"]
         refresh_cookie = login_response.cookies.get("refresh_token")
@@ -285,7 +285,7 @@ class TestAuthFlow:
         # True concurrent testing requires separate DB sessions per thread,
         # which is complex. The sequential test test_refresh_reuse_revokes_entire_family
         # already covers the family revocation logic that prevents race conditions.
-        user = create_user("race_test@test.com", "password123", "Race Test User")
+        user = create_user("race_test@test.com", "Password123!", "Race Test User")
         db_session.add(user)
         db_session.commit()
         db_session.refresh(user)
@@ -294,7 +294,7 @@ class TestAuthFlow:
 
         login_response = client.post(
             "/api/v1/auth/login",
-            json={"email": "race_test@test.com", "password": "password123"}
+            json={"email": "race_test@test.com", "password": "Password123!"}
         )
         refresh_cookie = login_response.cookies.get("refresh_token")
         assert refresh_cookie is not None

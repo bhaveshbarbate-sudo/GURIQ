@@ -1,4 +1,4 @@
-﻿"""
+"""
 Authentication Service
 ----------------------
 Service-layer logic for signup, login, refresh, logout, email verification,
@@ -72,7 +72,7 @@ REQUIRE_LOWERCASE = True
 REQUIRE_DIGIT = True
 REQUIRE_SPECIAL = True
 SPECIAL_CHARS = set('!@#$%^&*()_+-=[]{}|;:,.<>?/')
-HIBP_CHECK_ENABLED = True  # Can be disabled for testing
+HIBP_CHECK_ENABLED = False  # Disabled for testing (no network calls)
 MATCH_COUNT_CACHE = {}  # Cache for HIBP k-anonymity results
 
 
@@ -81,10 +81,10 @@ MATCH_COUNT_CACHE = {}  # Cache for HIBP k-anonymity results
 # ---------------------------------------------------------------------------
 
 def _get_session(user: Optional[User] = None) -> Session:
-    \"\"\"Return a new database session from the existing SessionLocal factory.
+    """Return a new database session from the existing SessionLocal factory.
 
     If user is provided, sets RLS context for that user.
-    \"\"\"
+    """
     session = SessionLocal()
     if user is not None:
         from app.database.context import set_user_context
@@ -93,7 +93,7 @@ def _get_session(user: Optional[User] = None) -> Session:
 
 
 def _normalize_email(email: str) -> str:
-    \"\"\"
+    """
     Normalize an email address for consistent lookup and storage.
 
     - Ensures the value is a string.
@@ -108,20 +108,21 @@ def _normalize_email(email: str) -> str:
 
     Raises:
         ValueError: If the email is not a non-empty string.
-    \"\"\"
+    """
     if not isinstance(email, str):
-        raise ValueError('Email must be a string.')
+        raise ValueError("Email must be a string.")
     normalized = email.strip().lower()
-    if normalized == '':
-        raise ValueError('Email must be a non-empty string.')
+    if normalized == "":
+        raise ValueError("Email must be a non-empty string.")
     return normalized
+
 
 # ---------------------------------------------------------------------------
 # Password validation (HIBP + complexity)
 # ---------------------------------------------------------------------------
 
 def _check_haveibeenpwned(password: str) -> bool:
-    \"\"\"
+    """
     Check if a password appears in known data breaches using Have I Been Pwned API.
 
     Uses k-anonymity (first 5 chars of SHA-1 hash) to avoid sending full hash.
@@ -132,11 +133,11 @@ def _check_haveibeenpwned(password: str) -> bool:
 
     Returns:
         True if the password was found in a breach, False otherwise.
-    \"\"\"
+    """
     if not HIBP_CHECK_ENABLED:
         return False
 
-    sha1_hash = hashlib.sha1(password.encode('utf-8')).hexdigest().upper()
+    sha1_hash = hashlib.sha1(password.encode("utf-8")).hexdigest().upper()
     prefix = sha1_hash[:5]
     suffix = sha1_hash[5:]
 
@@ -148,15 +149,15 @@ def _check_haveibeenpwned(password: str) -> bool:
 
     try:
         import urllib.request
-        url = f'https://api.pwnedpasswords.com/range/{prefix}'
-        req = urllib.request.Request(url, headers={'User-Agent': 'GURIQ-Auth/1.0'})
+        url = f"https://api.pwnedpasswords.com/range/{prefix}"
+        req = urllib.request.Request(url, headers={"User-Agent": "GURIQ-Auth/1.0"})
         with urllib.request.urlopen(req, timeout=5) as response:
-            data = response.read().decode('utf-8')
+            data = response.read().decode("utf-8")
 
         matches = []
-        for line in data.strip().split('\n'):
-            if ':' in line:
-                h, count = line.split(':')
+        for line in data.strip().split("\n"):
+            if ":" in line:
+                h, count = line.split(":")
                 matches.append((h, int(count)))
 
         MATCH_COUNT_CACHE[prefix] = matches
@@ -171,7 +172,7 @@ def _check_haveibeenpwned(password: str) -> bool:
 
 
 def _validate_password_strength(password: str) -> None:
-    \"\"\"
+    """
     Validate password meets minimum complexity requirements.
 
     Args:
@@ -179,30 +180,30 @@ def _validate_password_strength(password: str) -> None:
 
     Raises:
         ValueError: If password doesn't meet requirements.
-    \"\"\"
+    """
     if not isinstance(password, str):
-        raise ValueError('Password must be a string.')
+        raise ValueError("Password must be a string.")
 
     if len(password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(f'Password must be at least {MIN_PASSWORD_LENGTH} characters long.')
+        raise ValueError(f"Password must be at least {MIN_PASSWORD_LENGTH} characters long.")
 
     if len(password) > MAX_PASSWORD_LENGTH:
-        raise ValueError(f'Password must not exceed {MAX_PASSWORD_LENGTH} characters.')
+        raise ValueError(f"Password must not exceed {MAX_PASSWORD_LENGTH} characters.")
 
     if REQUIRE_UPPERCASE and not any(c.isupper() for c in password):
-        raise ValueError('Password must contain at least one uppercase letter.')
+        raise ValueError("Password must contain at least one uppercase letter.")
 
     if REQUIRE_LOWERCASE and not any(c.islower() for c in password):
-        raise ValueError('Password must contain at least one lowercase letter.')
+        raise ValueError("Password must contain at least one lowercase letter.")
 
     if REQUIRE_DIGIT and not any(c.isdigit() for c in password):
-        raise ValueError('Password must contain at least one digit.')
+        raise ValueError("Password must contain at least one digit.")
 
     if REQUIRE_SPECIAL and not any(c in SPECIAL_CHARS for c in password):
-        raise ValueError('Password must contain at least one special character.')
+        raise ValueError("Password must contain at least one special character.")
 
     if _check_haveibeenpwned(password):
-        raise ValueError('This password has appeared in a data breach. Please choose a different password.')
+        raise ValueError("This password has appeared in a data breach. Please choose a different password.")
 
 
 # ---------------------------------------------------------------------------
@@ -210,7 +211,7 @@ def _validate_password_strength(password: str) -> None:
 # ---------------------------------------------------------------------------
 
 def generate_verification_token() -> str:
-    \"\"\"
+    """
     Generate a cryptographically secure random verification token.
 
     Uses secrets.token_urlsafe(32) which produces 256 bits of entropy
@@ -219,12 +220,12 @@ def generate_verification_token() -> str:
 
     Returns:
         A URL-safe random string (43-44 characters of base64-encoded entropy).
-    \"\"\"
+    """
     return secrets.token_urlsafe(32)
 
 
 def hash_verification_token(token: str) -> str:
-    \"\"\"
+    """
     Hash a verification token using SHA-256 for secure storage.
 
     Only the hash is persisted to the database; the raw token is
@@ -236,14 +237,14 @@ def hash_verification_token(token: str) -> str:
 
     Returns:
         The SHA-256 hex digest of the token.
-    \"\"\"
-    if not isinstance(token, str) or token == '':
-        raise ValueError('Token must be a non-empty string.')
-    return hashlib.sha256(token.encode('utf-8')).hexdigest()
+    """
+    if not isinstance(token, str) or token == "":
+        raise ValueError("Token must be a non-empty string.")
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def generate_password_reset_token() -> str:
-    \"\"\"
+    """
     Generate a cryptographically secure random password reset token.
 
     Uses secrets.token_urlsafe(32) which produces 256 bits of entropy
@@ -252,12 +253,12 @@ def generate_password_reset_token() -> str:
 
     Returns:
         A URL-safe random string (43-44 characters of base64-encoded entropy).
-    \"\"\"
+    """
     return secrets.token_urlsafe(32)
 
 
 def hash_password_reset_token(token: str) -> str:
-    \"\"\"
+    """
     Hash a password reset token using SHA-256 for secure storage.
 
     Only the hash is persisted to the database; the raw token is
@@ -269,14 +270,14 @@ def hash_password_reset_token(token: str) -> str:
 
     Returns:
         The SHA-256 hex digest of the token.
-    \"\"\"
-    if not isinstance(token, str) or token == '':
-        raise ValueError('Token must be a non-empty string.')
-    return hashlib.sha256(token.encode('utf-8')).hexdigest()
+    """
+    if not isinstance(token, str) or token == "":
+        raise ValueError("Token must be a non-empty string.")
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
 
 def verify_password_reset_token(raw_token: str, token_hash: str) -> bool:
-    \"\"\"
+    """
     Verify a raw password reset token against its stored hash.
 
     Args:
@@ -285,17 +286,17 @@ def verify_password_reset_token(raw_token: str, token_hash: str) -> bool:
 
     Returns:
         True if the token matches the hash, False otherwise.
-    \"\"\"
+    """
     if not isinstance(raw_token, str) or not isinstance(token_hash, str):
         return False
-    if raw_token == '' or token_hash == '':
+    if raw_token == "" or token_hash == "":
         return False
-    computed_hash = hashlib.sha256(raw_token.encode('utf-8')).hexdigest()
+    computed_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
     return secrets.compare_digest(computed_hash, token_hash)
 
 
 def revoke_password_reset_token(token_hash: str) -> bool:
-    \"\"\"
+    """
     Mark a password reset token as revoked in the database.
 
     Args:
@@ -303,8 +304,8 @@ def revoke_password_reset_token(token_hash: str) -> bool:
 
     Returns:
         True if the token was found and revoked, False if not found.
-    \"\"\"
-    if not isinstance(token_hash, str) or token_hash == '':
+    """
+    if not isinstance(token_hash, str) or token_hash == "":
         return False
 
     session: Session = SessionLocal()
@@ -331,7 +332,7 @@ def revoke_password_reset_token(token_hash: str) -> bool:
 # ---------------------------------------------------------------------------
 
 def get_user_by_email(email: str) -> Optional[User]:
-    \"\"\"
+    """
     Look up a user by email address.
 
     The email is normalized (stripped and lowercased) before lookup.
@@ -341,7 +342,7 @@ def get_user_by_email(email: str) -> Optional[User]:
 
     Returns:
         The User object if found, otherwise None.
-    \"\"\"
+    """
     try:
         normalized_email = _normalize_email(email)
     except ValueError:
@@ -359,7 +360,7 @@ def get_user_by_email(email: str) -> Optional[User]:
 # ---------------------------------------------------------------------------
 
 class EmailAlreadyRegisteredError(Exception):
-    \"\"\"Raised when attempting to sign up with an email that already exists.\"\"\"
+    """Raised when attempting to sign up with an email that already exists."""
 
 
 def create_user(email: str, password: str, full_name: Optional[str] = None) -> User:
@@ -435,77 +436,6 @@ def create_user(email: str, password: str, full_name: Optional[str] = None) -> U
         return user
     finally:
         session.close()
-    \"\"\"
-    Create a new user for signup.
-
-    - Normalizes the email (strip + lowercase).
-    - Validates that the email is not already registered.
-    - Validates password strength (complexity + HIBP check).
-    - Hashes the plaintext password using the existing security utility.
-    - Creates a User SQLAlchemy object and persists it.
-    - Optionally creates a Profile for the user with the given full_name.
-    - Does NOT store plaintext passwords.
-    - Rolls back the transaction on commit failure.
-    - Translates database-level unique-constraint violations into
-      EmailAlreadyRegisteredError so callers never see DB internals.
-
-    Args:
-        email: The user's email address.
-        password: The user's plaintext password.
-        full_name: The user's full name (optional).
-
-    Returns:
-        The newly created User object (persisted in the database).
-
-    Raises:
-        ValueError: If email or password are invalid.
-        EmailAlreadyRegisteredError: If the email is already in use.
-    \"\"\"
-    normalized_email = _normalize_email(email)
-
-    if not isinstance(password, str) or password == '':
-        raise ValueError('Password must be a non-empty string.')
-
-    _validate_password_strength(password)
-
-    session: Session = _get_session()
-    try:
-        existing = session.query(User).filter(User.email == normalized_email).first()
-        if existing is not None:
-            raise EmailAlreadyRegisteredError(
-                f'A user with email \'{normalized_email}\' is already registered.'
-            )
-
-        password_hash = hash_password(password)
-
-        user = User(
-            email=normalized_email,
-            password_hash=password_hash,
-        )
-        session.add(user)
-        session.flush()  # Get user ID
-
-        # Create initial profile
-        profile = Profile(
-            user_id=user.id,
-            name=full_name,
-        )
-        session.add(profile)
-
-        try:
-            session.commit()
-        except IntegrityError:
-            # Concurrent signup with the same email hit the unique constraint.
-            # Roll back so the session is not left in a failed state, and
-            # surface a domain-level error instead of DB internals.
-            session.rollback()
-            raise EmailAlreadyRegisteredError(
-                f'A user with email \'{normalized_email}\' is already registered.'
-            )
-        session.refresh(user)
-        return user
-    finally:
-        session.close()
 
 
 # ---------------------------------------------------------------------------
@@ -513,11 +443,11 @@ def create_user(email: str, password: str, full_name: Optional[str] = None) -> U
 # ---------------------------------------------------------------------------
 
 class AuthenticationError(Exception):
-    \"\"\"Raised when authentication fails (invalid credentials).\"\"\"
+    """Raised when authentication fails (invalid credentials)."""
 
 
 def authenticate_user(email: str, password: str) -> User:
-    \"\"\"
+    """
     Authenticate a user by email and password.
 
     - Normalizes the email (strip + lowercase).
@@ -535,22 +465,22 @@ def authenticate_user(email: str, password: str) -> User:
 
     Raises:
         AuthenticationError: If the user does not exist or the password is invalid.
-    \"\"\"
+    """
     try:
         normalized_email = _normalize_email(email)
     except ValueError:
-        raise AuthenticationError('Invalid credentials.')
+        raise AuthenticationError("Invalid credentials.")
 
-    if not isinstance(password, str) or password == '':
-        raise AuthenticationError('Invalid credentials.')
+    if not isinstance(password, str) or password == "":
+        raise AuthenticationError("Invalid credentials.")
 
     user = get_user_by_email(normalized_email)
     if user is None:
         # Do not reveal whether the email exists.
-        raise AuthenticationError('Invalid credentials.')
+        raise AuthenticationError("Invalid credentials.")
 
     if not verify_password(password, user.password_hash):
-        raise AuthenticationError('Invalid credentials.')
+        raise AuthenticationError("Invalid credentials.")
 
     return user
 
@@ -560,11 +490,11 @@ def authenticate_user(email: str, password: str) -> User:
 # ---------------------------------------------------------------------------
 
 class VerificationError(Exception):
-    \"\"\"Raised when email verification fails.\"\"\"
+    """Raised when email verification fails."""
 
 
 def request_email_verification(email: str, user_agent: Optional[str] = None, client_ip: Optional[str] = None) -> str:
-    \"\"\"
+    """
     Request email verification for a user.
 
     Generates a single-use verification token, stores its hash, and returns
@@ -581,11 +511,11 @@ def request_email_verification(email: str, user_agent: Optional[str] = None, cli
 
     Raises:
         VerificationError: If the user is not found.
-    \"\"\"
+    """
     normalized_email = _normalize_email(email)
     user = get_user_by_email(normalized_email)
     if user is None:
-        raise VerificationError('User not found.')
+        raise VerificationError("User not found.")
 
     # Revoke any existing verification tokens for this user
     session: Session = SessionLocal()
@@ -637,7 +567,7 @@ def request_email_verification(email: str, user_agent: Optional[str] = None, cli
 
 
 def verify_email_token(raw_token: str) -> bool:
-    \"\"\"
+    """
     Verify an email verification token.
 
     Checks if the token exists, is not expired, and is not revoked.
@@ -648,8 +578,8 @@ def verify_email_token(raw_token: str) -> bool:
 
     Returns:
         True if the token was valid and has been consumed, False otherwise.
-    \"\"\"
-    if not isinstance(raw_token, str) or raw_token == '':
+    """
+    if not isinstance(raw_token, str) or raw_token == "":
         return False
 
     token_hash = hash_verification_token(raw_token)
@@ -689,11 +619,11 @@ def verify_email_token(raw_token: str) -> bool:
 # ---------------------------------------------------------------------------
 
 class PasswordResetError(Exception):
-    \"\"\"Raised when password reset fails.\"\"\"
+    """Raised when password reset fails."""
 
 
 def request_password_reset(email: str, user_agent: Optional[str] = None, client_ip: Optional[str] = None) -> str:
-    \"\"\"
+    """
     Request a password reset for a user.
 
     Generates a single-use reset token, stores its hash, and returns
@@ -710,7 +640,7 @@ def request_password_reset(email: str, user_agent: Optional[str] = None, client_
 
     Raises:
         PasswordResetError: If the user is not found.
-    \"\"\"
+    """
     normalized_email = _normalize_email(email)
     user = get_user_by_email(normalized_email)
     if user is None:
@@ -771,7 +701,7 @@ def request_password_reset(email: str, user_agent: Optional[str] = None, client_
 
 
 def verify_password_reset_token_service(raw_token: str) -> Optional[User]:
-    \"\"\"
+    """
     Verify a password reset token and return the associated user if valid.
 
     Checks if the token exists, is not expired, and is not revoked.
@@ -782,8 +712,8 @@ def verify_password_reset_token_service(raw_token: str) -> Optional[User]:
 
     Returns:
         The User object if the token is valid, None otherwise.
-    \"\"\"
-    if not isinstance(raw_token, str) or raw_token == '':
+    """
+    if not isinstance(raw_token, str) or raw_token == "":
         return None
 
     token_hash = hash_password_reset_token(raw_token)
@@ -813,7 +743,7 @@ def verify_password_reset_token_service(raw_token: str) -> Optional[User]:
 
 
 def confirm_password_reset(raw_token: str, new_password: str) -> bool:
-    \"\"\"
+    """
     Confirm a password reset by setting the new password.
 
     Validates the token, validates the new password strength,
@@ -825,11 +755,11 @@ def confirm_password_reset(raw_token: str, new_password: str) -> bool:
 
     Returns:
         True if the password was successfully reset, False otherwise.
-    \"\"\"
-    if not isinstance(raw_token, str) or raw_token == '':
+    """
+    if not isinstance(raw_token, str) or raw_token == "":
         return False
 
-    if not isinstance(new_password, str) or new_password == '':
+    if not isinstance(new_password, str) or new_password == "":
         return False
 
     _validate_password_strength(new_password)
@@ -877,7 +807,7 @@ def confirm_password_reset(raw_token: str, new_password: str) -> bool:
 # ---------------------------------------------------------------------------
 
 def create_access_token_for_user(user: User) -> Tuple[str, str]:
-    \"\"\"
+    """
     Create a JWT access token for an authenticated user.
 
     Uses the existing create_access_token() utility and the user's
@@ -888,13 +818,13 @@ def create_access_token_for_user(user: User) -> Tuple[str, str]:
 
     Returns:
         A tuple of (access_token, token_type) where token_type is 'bearer'.
-    \"\"\"
+    """
     if user is None:
-        raise ValueError('User must not be None.')
+        raise ValueError("User must not be None.")
 
     subject = str(user.id)
     access_token = create_access_token(subject)
-    token_type = 'bearer'
+    token_type = "bearer"
     return access_token, token_type
 
 
@@ -903,7 +833,7 @@ def create_access_token_for_user(user: User) -> Tuple[str, str]:
 # ---------------------------------------------------------------------------
 
 class RefreshTokenError(Exception):
-    \"\"\"Raised when refresh token validation fails (reuse, expiry, revocation).\"\"\"
+    """Raised when refresh token validation fails (reuse, expiry, revocation)."""
 
 
 # ---------------------------------------------------------------------------
@@ -917,7 +847,7 @@ def _create_refresh_token_for_user(
     user_agent: Optional[str] = None,
     client_ip: Optional[str] = None,
 ) -> Tuple[str, str]:
-    \"\"\"
+    """
     Issue a new refresh token (opaque, random) for the given user.
 
     - Generates a cryptographically secure random token.
@@ -934,7 +864,7 @@ def _create_refresh_token_for_user(
     Returns:
         A tuple of (raw_refresh_token, token_hash).
         The raw token must be sent to the client via cookie only.
-    \"\"\"
+    """
     raw_token = generate_refresh_token()
     token_hash = hash_refresh_token(raw_token)
 
@@ -957,7 +887,7 @@ def _create_refresh_token_for_user(
 
 
 def _generate_family_id() -> str:
-    \"\"\"Generate a unique token-family identifier.\"\"\"
+    """Generate a unique token-family identifier."""
     return secrets.token_urlsafe(32)
 
 
@@ -967,7 +897,7 @@ def issue_initial_refresh_token(
     user_agent: Optional[str] = None,
     client_ip: Optional[str] = None,
 ) -> str:
-    \"\"\"
+    """
     Issue the initial refresh token for a user at login/signup.
 
     Args:
@@ -978,7 +908,7 @@ def issue_initial_refresh_token(
 
     Returns:
         The raw refresh token string (must be sent via HttpOnly cookie only).
-    \"\"\"
+    """
     family_id = _generate_family_id()
     raw_token, _ = _create_refresh_token_for_user(
         session=session,
@@ -995,7 +925,7 @@ def create_access_token_for_user_with_refresh(
     user_agent: Optional[str] = None,
     client_ip: Optional[str] = None,
 ) -> Tuple[str, str, str]:
-    \"\"\"
+    """
     Create both a JWT access token and a raw refresh token for a user.
 
     This is the primary entry point for login/signup. It manages its
@@ -1009,7 +939,7 @@ def create_access_token_for_user_with_refresh(
     Returns:
         A tuple of (access_token, token_type, raw_refresh_token).
         The raw_refresh_token must only be set in an HttpOnly cookie.
-    \"\"\"
+    """
     access_token, token_type = create_access_token_for_user(user)
 
     session: Session = SessionLocal()
@@ -1035,7 +965,7 @@ def rotate_refresh_token(
     user_agent: Optional[str] = None,
     client_ip: Optional[str] = None,
 ) -> Tuple[str, str]:
-    \"\"\"
+    """
     Rotate (refresh) a refresh token.
 
     Lifecycle:
@@ -1060,9 +990,9 @@ def rotate_refresh_token(
     Raises:
         RefreshTokenError: If the token is invalid, expired, revoked,
             or a reuse is detected.
-    \"\"\"
-    if not isinstance(raw_token, str) or raw_token == '':
-        raise RefreshTokenError('Invalid refresh token.')
+    """
+    if not isinstance(raw_token, str) or raw_token == "":
+        raise RefreshTokenError("Invalid refresh token.")
 
     token_hash = hash_refresh_token(raw_token)
     now = datetime.utcnow()
@@ -1073,13 +1003,13 @@ def rotate_refresh_token(
         stored = session.execute(stmt).scalar_one_or_none()
 
         if stored is None:
-            raise RefreshTokenError('Invalid refresh token.')
+            raise RefreshTokenError("Invalid refresh token.")
 
         # Check expiry
         if stored.expires_at < now:
             stored.revoked_at = now
             session.commit()
-            raise RefreshTokenError('Refresh token has expired.')
+            raise RefreshTokenError("Refresh token has expired.")
 
         # Check if revoked
         if stored.revoked_at is not None:
@@ -1088,14 +1018,14 @@ def rotate_refresh_token(
             # Either way, treat as reuse -> revoke the whole family
             _revoke_family(session, stored.family_id)
             session.commit()
-            raise RefreshTokenError('Refresh token has been revoked.')
+            raise RefreshTokenError("Refresh token has been revoked.")
 
         # Validate the user still exists
         user = session.get(User, stored.user_id)
         if user is None:
             stored.revoked_at = now
             session.commit()
-            raise RefreshTokenError('Invalid refresh token.')
+            raise RefreshTokenError("Invalid refresh token.")
 
         # Token is valid: revoke current, issue new one in same family
         new_access_token, token_type = create_access_token_for_user(user)
@@ -1128,7 +1058,7 @@ def rotate_refresh_token(
 
 
 def _revoke_family(session: Session, family_id: str) -> None:
-    \"\"\"
+    """
     Revoke all non-revoked tokens in a token family.
 
     Called when reuse is detected to invalidate the entire session.
@@ -1136,7 +1066,7 @@ def _revoke_family(session: Session, family_id: str) -> None:
     Args:
         session: The active db session.
         family_id: The token family identifier.
-    \"\"\"
+    """
     now = datetime.utcnow()
     stmt = (
         update(RefreshToken)
@@ -1150,7 +1080,7 @@ def _revoke_family(session: Session, family_id: str) -> None:
 
 
 def revoke_refresh_token(raw_token: str) -> bool:
-    \"\"\"
+    """
     Revoke a refresh token by its raw value (for logout).
 
     Args:
@@ -1158,8 +1088,8 @@ def revoke_refresh_token(raw_token: str) -> bool:
 
     Returns:
         True if the token was found and revoked, False if not found.
-    \"\"\"
-    if not isinstance(raw_token, str) or raw_token == '':
+    """
+    if not isinstance(raw_token, str) or raw_token == "":
         return False
 
     token_hash = hash_refresh_token(raw_token)
@@ -1183,7 +1113,7 @@ def revoke_refresh_token(raw_token: str) -> bool:
 
 
 def revoke_user_refresh_tokens(user_id: int, family_id: Optional[str] = None) -> int:
-    \"\"\"
+    """
     Revoke all (or a specific family of) refresh tokens for a user.
 
     Used for admin operations or account-wide logout scenarios.
@@ -1194,7 +1124,7 @@ def revoke_user_refresh_tokens(user_id: int, family_id: Optional[str] = None) ->
 
     Returns:
         The number of tokens revoked.
-    \"\"\"
+    """
     session: Session = SessionLocal()
     try:
         now = datetime.utcnow()

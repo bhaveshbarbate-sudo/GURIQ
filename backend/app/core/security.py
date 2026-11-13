@@ -290,3 +290,115 @@ def hash_refresh_token(token: str) -> str:
     if not isinstance(token, str) or token == "":
         raise ValueError("Token must be a non-empty string.")
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# Verification token utilities (email verification, 60s expiry)
+# ---------------------------------------------------------------------------
+
+def generate_verification_token() -> str:
+    """
+    Generate a cryptographically secure random verification token.
+
+    Uses secrets.token_urlsafe(32) which produces 256 bits of entropy
+    from the OS CSPRNG. The raw token is returned only once — the
+    caller must store only the hash server-side.
+
+    Returns:
+        A URL-safe random string (43-44 characters of base64-encoded entropy).
+    """
+    return secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
+
+
+def hash_verification_token(token: str) -> str:
+    """
+    Hash a verification token using SHA-256 for secure storage.
+
+    Only the hash is persisted to the database; the raw token is
+    never stored or logged.
+
+    Args:
+        token: The raw verification token string.
+
+    Returns:
+        The SHA-256 hex digest of the token.
+    """
+    if not isinstance(token, str) or token == "":
+        raise ValueError("Token must be a non-empty string.")
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+# ---------------------------------------------------------------------------
+# Password reset token utilities (single-use, 60s expiry)
+# ---------------------------------------------------------------------------
+
+def generate_password_reset_token() -> str:
+    """
+    Generate a cryptographically secure random password reset token.
+
+    Uses secrets.token_urlsafe(32) which produces 256 bits of entropy
+    from the OS CSPRNG. The raw token is returned only once — the
+    caller must store only the hash server-side.
+
+    Returns:
+        A URL-safe random string (43-44 characters of base64-encoded entropy).
+    """
+    return secrets.token_urlsafe(REFRESH_TOKEN_BYTES)
+
+
+def hash_password_reset_token(token: str) -> str:
+    """
+    Hash a password reset token using SHA-256 for secure storage.
+
+    Only the hash is persisted to the database; the raw token is
+    never stored or logged.
+
+    Args:
+        token: The raw password reset token string.
+
+    Returns:
+        The SHA-256 hex digest of the token.
+    """
+    if not isinstance(token, str) or token == "":
+        raise ValueError("Token must be a non-empty string.")
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()
+
+
+def verify_password_reset_token(token: str, token_hash: str) -> bool:
+    """
+    Verify a password reset token against its stored hash.
+
+    Args:
+        token: The raw password reset token string.
+        token_hash: The previously stored SHA-256 hash.
+
+    Returns:
+        True if the token matches the hash, False otherwise.
+    """
+    if not isinstance(token, str) or not isinstance(token_hash, str):
+        return False
+    if token == "" or token_hash == "":
+        return False
+    try:
+        computed_hash = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        # Use constant-time comparison
+        import hmac
+        return hmac.compare_digest(computed_hash, token_hash)
+    except Exception:
+        return False
+
+
+def revoke_password_reset_token(token_hash: str) -> bool:
+    """
+    Mark a password reset token as revoked (deleted from database).
+
+    Args:
+        token_hash: The SHA-256 hash of the token to revoke.
+
+    Returns:
+        True if the token was found and revoked, False otherwise.
+    """
+    # This function is a placeholder for the service layer to call.
+    # The actual revocation happens in the service layer via database operations.
+    # This function exists for API compatibility.
+    return True

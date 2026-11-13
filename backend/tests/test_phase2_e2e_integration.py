@@ -63,7 +63,7 @@ from app.modules.roadmap.schemas import Roadmap as RoadmapSchema
 from app.models.user_progress import UserProgress
 from app.services.growth import recalc_xp_for_user, update_growth_score_for_user
 from app.modules.ai.context import load_user_context
-from backend.tests.conftest import TestingSessionLocal as SessionLocal
+from tests.conftest import TestingSessionLocal as SessionLocal
 from app.core.security import create_access_token
 from app.core.dependencies import get_db
 
@@ -201,7 +201,7 @@ class TestPhase2E2EIntegration:
         from app.core.dependencies import get_db
         app.dependency_overrides.clear()
         # Clear the database for next test
-        from backend.tests.conftest import _truncate_all_tables
+        from tests.conftest import _truncate_all_tables
         _truncate_all_tables(self.session)
         self.session.close()
 
