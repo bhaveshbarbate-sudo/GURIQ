@@ -202,18 +202,18 @@ class TestDatabaseConnectionIdentity:
         from app.database.connection import _make_runtime_engine
 
         engine = _make_runtime_engine("postgresql://postgres@host:5432/db")
-        url_str = str(engine.url)
-        assert "guriq_app@" in url_str
-        assert "postgres@" not in url_str
+        assert engine.url.username == "guriq_app"
+        assert engine.url.host == "host"
+        assert engine.url.port == 5432
 
     def test_migration_engine_with_postgres_at_format(self):
         """Migration engine handles postgres@host format."""
         from app.database.connection import _make_migration_engine
 
         engine = _make_migration_engine("postgresql://postgres@host:5432/db")
-        url_str = str(engine.url)
-        assert "guriq_migration@" in url_str
-        assert "postgres@" not in url_str
+        assert engine.url.username == "guriq_migration"
+        assert engine.url.host == "host"
+        assert engine.url.port == 5432
 
     def test_bootstrap_mode_warning_in_runtime_engine(self, capsys, monkeypatch):
         """Runtime engine should warn when ALEMBIC_BOOTSTRAP=1 detected."""

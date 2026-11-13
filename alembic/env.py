@@ -40,6 +40,10 @@ if database_url:
         # Bootstrap is now handled via dedicated script, never auto-detected
         from urllib.parse import urlparse, parse_qs, urlunparse
 
+        # Check bootstrap mode - main.py sets ALEMBIC_BOOTSTRAP=1 for migration 0006
+        # In bootstrap mode, we must preserve the postgres superuser URL for role creation
+        use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
+
         # Parse URL to extract query parameters
         parsed = urlparse(database_url)
         query_params = parse_qs(parsed.query)
@@ -66,24 +70,33 @@ if database_url:
             parsed.fragment
         ))
 
-        # Rewrite URL to use guriq_migration role with GURIQ_MIGRATION_PASSWORD
-        migration_password = os.getenv("GURIQ_MIGRATION_PASSWORD")
-        migration_url = url_without_query
-        if migration_url.startswith('postgresql://postgres:'):
-            # postgresql://postgres:password@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
-            rest = migration_url.split("@", 1)[1]
-            migration_url = f'postgresql://guriq_migration:{migration_password}@{rest}'
-        elif migration_url.startswith('postgresql://postgres@'):
-            # postgresql://postgres@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
-            rest = migration_url.split("@", 1)[1]
-            migration_url = f'postgresql://guriq_migration:{migration_password}@{rest}'
-        elif migration_url.startswith('postgres://postgres:'):
-            rest = migration_url.split("@", 1)[1]
-            migration_url = f'postgres://guriq_migration:{migration_password}@{rest}'
-        elif migration_url.startswith('postgres://postgres@'):
-            rest = migration_url.split("@", 1)[1]
-            migration_url = f'postgres://guriq_migration:{migration_password}@{rest}'
-        database_url = migration_url
+        if not use_bootstrap:
+            # Normal mode: Rewrite URL to use guriq_migration role with GURIQ_MIGRATION_PASSWORD
+            migration_password = os.getenv("GURIQ_MIGRATION_PASSWORD")
+            if not migration_password:
+                raise RuntimeError(
+                    "GURIQ_MIGRATION_PASSWORD is required for normal migration mode. "
+                    "Set GURIQ_MIGRATION_PASSWORD or use ALEMBIC_BOOTSTRAP=1 for initial bootstrap."
+                )
+            migration_url = url_without_query
+            if migration_url.startswith('postgresql://postgres:'):
+                # postgresql://postgres:password@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
+                rest = migration_url.split("@", 1)[1]
+                migration_url = f'postgresql://guriq_migration:{migration_password}@{rest}'
+            elif migration_url.startswith('postgresql://postgres@'):
+                # postgresql://postgres@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
+                rest = migration_url.split("@", 1)[1]
+                migration_url = f'postgresql://guriq_migration:{migration_password}@{rest}'
+            elif migration_url.startswith('postgres://postgres:'):
+                rest = migration_url.split("@", 1)[1]
+                migration_url = f'postgres://guriq_migration:{migration_password}@{rest}'
+            elif migration_url.startswith('postgres://postgres@'):
+                rest = migration_url.split("@", 1)[1]
+                migration_url = f'postgres://guriq_migration:{migration_password}@{rest}'
+            database_url = migration_url
+        else:
+            # Bootstrap mode: preserve the postgres superuser URL (query params removed)
+            database_url = url_without_query
 
         # Store connect_args in the section dict for engine_from_config to pick up
         # We'll set this in run_migrations_online
