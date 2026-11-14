@@ -35,10 +35,15 @@ def upgrade():
     # Required: new owner must have CREATE on schema for ALTER TABLE OWNER TO
     op.execute("GRANT CREATE ON SCHEMA public TO guriq_migration;")
 
-    # 4. Transfer ownership of all existing objects to guriq_migration
-    # Bootstrap identity has CREATEROLE, gets automatic ADMIN OPTION membership
-    # in guriq_migration. With INHERIT on guriq_migration, has_privs_of_role
-    # returns true and ownership transfer succeeds without SET ROLE.
+    # 4. Explicitly grant guriq_migration to bootstrap identity
+    # Supabase pooled connections don't get automatic ADMIN OPTION membership
+    # from CREATE ROLE the same way direct postgres connections do.
+    # This makes has_privs_of_role(bootstrap_user, guriq_migration) return true.
+    op.execute(sa.text("GRANT guriq_migration TO CURRENT_USER"))
+
+    # 5. Transfer ownership of all existing objects to guriq_migration
+    # Bootstrap identity now has membership in guriq_migration with INHERIT
+    # on guriq_migration, so has_privs_of_role returns true.
     tables = conn.execute(sa.text("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")).fetchall()
     for table in tables:
         # Safe identifier quoting
