@@ -53,7 +53,8 @@ def upgrade():
     for seq in sequences:
         op.execute(sa.text('ALTER SEQUENCE "{}" OWNER TO guriq_migration'.format(seq[0])))
 
-    # Only transfer ownership of user-defined functions (not system functions)
+    # Only transfer ownership of user-defined functions (not system/extension functions)
+    # Filter out functions owned by postgres, pgvector, or other extension roles
     functions = conn.execute(sa.text("""
         SELECT p.proname, pg_get_function_identity_arguments(p.oid) as args
         FROM pg_proc p
@@ -61,6 +62,14 @@ def upgrade():
         WHERE n.nspname = 'public'
           AND p.prokind = 'f'
           AND p.proowner != (SELECT oid FROM pg_roles WHERE rolname = 'postgres')
+          -- Exclude functions owned by extension roles (e.g., pgvector, pg_catalog)
+          AND NOT EXISTS (
+              SELECT 1 FROM pg_depend d
+              JOIN pg_extension e ON d.refobjid = e.oid
+              WHERE d.classid = 'pg_proc'::regclass
+                AND d.objid = p.oid
+                AND d.deptype = 'e'
+          )
     """)).fetchall()
     for func in functions:
         func_name = func[0]
