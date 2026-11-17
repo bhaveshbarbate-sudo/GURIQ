@@ -20,6 +20,8 @@ services:
         sync: false
       - key: GURIQ_MIGRATION_PASSWORD
         sync: false
+      - key: GURIQ_APP_PASSWORD
+        sync: false
       - key: AI_PROVIDER
         value: "freellmapi"
       - key: AI_MODEL
