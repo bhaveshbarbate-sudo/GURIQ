@@ -241,9 +241,9 @@ def _run_alembic_upgrade() -> None:
         sys.path.insert(0, backend_dir)
 
     # Determine upgrade target based on bootstrap mode
-    # Bootstrap (ALEMBIC_BOOTSTRAP=1): stop at 0006 to create roles with postgres superuser
+    # Bootstrap (ALEMBIC_BOOTSTRAP=1): stop at 0007 to create roles AND service bypass with postgres superuser
     # Normal mode: upgrade to head using guriq_migration role
-    bootstrap_target = "0006_role_arch_nobypassrls"
+    bootstrap_target = "0007_remediate_svc_bypass"
     upgrade_target = bootstrap_target if use_bootstrap else "head"
 
     try:
@@ -282,7 +282,7 @@ async def lifespan(app: FastAPI):
 
     if not Settings().DEBUG:
         use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
-        target = "0006_role_arch_nobypassrls" if use_bootstrap else "head"
+        target = "0007_remediate_svc_bypass" if use_bootstrap else "head"
         print(f"[lifespan] DEBUG=False -> running alembic upgrade target={target} bootstrap={use_bootstrap}", file=sys.stderr, flush=True)
         try:
             _run_alembic_upgrade()

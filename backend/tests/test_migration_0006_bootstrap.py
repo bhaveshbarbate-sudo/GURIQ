@@ -79,12 +79,23 @@ class TestMigration0006Bootstrap:
             assert row.rolcanlogin is True, "guriq_app must be LOGIN"
 
     def test_ownership_transferred_to_guriq_migration(self, clean_db):
-        """Verify ownership of tables/sequences/functions transferred to guriq_migration."""
+        """Verify ownership of tables/sequences/functions transferred to guriq_migration.
+
+        Note: The migration only transfers ownership of user-defined functions (not those
+        owned by postgres or extension roles). Functions created by postgres superuser
+        are intentionally excluded.
+        """
         # Create test objects first (simulating pre-migration state)
         with clean_db.begin() as conn:
             conn.execute(text("CREATE TABLE test_table (id int)"))
             conn.execute(text("CREATE SEQUENCE test_seq"))
-            conn.execute(text("CREATE FUNCTION test_func() RETURNS int LANGUAGE sql AS 'SELECT 1'"))
+            # Create function as bootstrap_user (not postgres) so it gets transferred
+            # First ensure bootstrap_user has CREATE on public schema
+            conn.execute(text("GRANT CREATE ON SCHEMA public TO bootstrap_user"))
+            conn.execute(text("SET ROLE bootstrap_user"))
+            conn.execute(text("SET search_path TO public"))
+            conn.execute(text("CREATE FUNCTION public.test_func() RETURNS int LANGUAGE sql AS 'SELECT 1'"))
+            conn.execute(text("RESET ROLE"))
 
         run_migration_0006(clean_db, bootstrap=True)
 
@@ -103,7 +114,7 @@ class TestMigration0006Bootstrap:
             """)).scalar()
             assert owner == 'guriq_migration', f"Sequence owner: expected guriq_migration, got {owner}"
 
-            # Check function ownership
+            # Check function ownership (created as bootstrap_user, so should be transferred)
             owner = conn.execute(text("""
                 SELECT p.proowner::regrole
                 FROM pg_proc p

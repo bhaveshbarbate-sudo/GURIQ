@@ -24,8 +24,8 @@ if backend_path not in sys.path:
 class TestBootstrapTargetSelection:
     """Test that _run_alembic_upgrade selects correct upgrade target."""
 
-    def test_bootstrap_mode_selects_0006_target(self, monkeypatch):
-        """When ALEMBIC_BOOTSTRAP=1, upgrade target should be 0006 revision ID."""
+    def test_bootstrap_mode_selects_0007_target(self, monkeypatch):
+        """When ALEMBIC_BOOTSTRAP=1, upgrade target should be 0007 revision ID (includes 0006 and 0007)."""
         from app.main import _run_alembic_upgrade
 
         # Mock the alembic command to capture the target
@@ -58,10 +58,10 @@ class TestBootstrapTargetSelection:
         except Exception:
             pass  # Expected to fail due to mocking
 
-        # Verify upgrade was called with 0006 target
+        # Verify upgrade was called with 0007 target (bootstrap now runs through 0007)
         mock_upgrade.assert_called()
         args, kwargs = mock_upgrade.call_args
-        assert args[1] == "0006_role_arch_nobypassrls", f"Expected 0006 target, got {args[1]}"
+        assert args[1] == "0007_remediate_svc_bypass", f"Expected 0007 target, got {args[1]}"
 
     def test_normal_mode_selects_head_target(self, monkeypatch):
         """When ALEMBIC_BOOTSTRAP not set, upgrade target should be head."""

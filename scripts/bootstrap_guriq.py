@@ -77,6 +77,8 @@ def create_roles(engine, app_pwd, mig_pwd):
         conn.commit()
 
         # Create guriq_migration role using EXECUTE format with %I for identifiers and %L for literals
+        # INHERIT (default) is required so bootstrap identity's automatic ADMIN OPTION
+        # membership enables has_privs_of_role for ownership transfer in migration 0006.
         conn.execute(text("""
             DO $$
             DECLARE
@@ -84,9 +86,9 @@ def create_roles(engine, app_pwd, mig_pwd):
                 v_pwd text := :pwd;
             BEGIN
                 IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_role_name) THEN
-                    EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L NOBYPASSRLS NOINHERIT', v_role_name, v_pwd);
+                    EXECUTE format('CREATE ROLE %I LOGIN PASSWORD %L NOBYPASSRLS', v_role_name, v_pwd);
                 ELSE
-                    EXECUTE format('ALTER ROLE %I WITH PASSWORD %L NOBYPASSRLS NOINHERIT', v_role_name, v_pwd);
+                    EXECUTE format('ALTER ROLE %I WITH PASSWORD %L NOBYPASSRLS', v_role_name, v_pwd);
                 END IF;
             END;
             $$;
@@ -107,6 +109,9 @@ def grant_privileges(engine):
         conn.execute(text("GRANT USAGE ON SCHEMA public TO guriq_app"))
         conn.execute(text("GRANT USAGE ON SCHEMA public TO guriq_migration"))
         conn.execute(text("GRANT CREATE ON SCHEMA public TO guriq_migration"))
+        # Grant guriq_migration to bootstrap identity (CURRENT_USER) with ADMIN OPTION
+        # This is needed for migration 0006 to grant the role to itself
+        conn.execute(text("GRANT guriq_migration TO CURRENT_USER WITH ADMIN OPTION"))
         conn.commit()
         print("Privileges granted")
         return True
@@ -117,8 +122,9 @@ def grant_privileges(engine):
         conn.close()
 
 def run_bootstrap_migration():
-    """Run migration 0006 using Alembic directly"""
+    """Run migration 0006 and 0007 using Alembic directly"""
     try:
+        # Run migration 0006 (role architecture)
         result = subprocess.run(
             ['alembic', 'upgrade', '0006_role_architecture_and_nobypassrls'],
             cwd='backend',
@@ -127,9 +133,23 @@ def run_bootstrap_migration():
             check=True
         )
         print(f"Migration 0006 output: {result.stdout.strip()}")
+
+        # Run migration 0007 (service bypass remediation) in bootstrap mode
+        # Set ALEMBIC_BOOTSTRAP=1 so it runs as postgres superuser
+        env = os.environ.copy()
+        env['ALEMBIC_BOOTSTRAP'] = '1'
+        result = subprocess.run(
+            ['alembic', 'upgrade', '0007_remediate_svc_bypass'],
+            cwd='backend',
+            capture_output=True,
+            text=True,
+            check=True,
+            env=env
+        )
+        print(f"Migration 0007 output: {result.stdout.strip()}")
         return True
     except subprocess.CalledProcessError as e:
-        print(f"Migration 0006 failed: {e.stderr.strip()}")
+        print(f"Bootstrap migration failed: {e.stderr.strip()}")
         return False
 
 def verify_roles(engine):
