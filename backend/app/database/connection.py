@@ -69,10 +69,22 @@ def _make_runtime_engine(url: str) -> object:
 
     # Handle Supabase pooler format: postgres.<project-ref>:password@host/db
     # and standard postgres:password@host/db or postgres@host/db
-    # Pattern matches: postgres (with optional .project-ref), then :password or @
+    # Pattern matches: postgres (with optional .project-ref), then optional :password, then @
+    # Preserve project_ref (.tuayiqyqxvsiysivexmk) for Supabase pooler tenant identification
+    def _rewrite_user(match):
+        scheme = match.group(1)
+        project_ref = match.group(2) or ""  # .tuayiqyqxvsiysivexmk
+        password_part = match.group(3)  # :password or None
+        if password_part:
+            # password_part includes leading ':', so strip it
+            password = password_part[1:]
+        else:
+            password = app_password
+        return f"{scheme}://guriq_app{project_ref}:{password}@"
+
     runtime_url = re.sub(
         r'^(postgresql|postgres)://postgres(\.\w+)?(:[^@]+)?@',
-        rf'\1://guriq_app:{app_password}@',
+        _rewrite_user,
         runtime_url
     )
 
@@ -140,9 +152,22 @@ def _make_migration_engine(url: str) -> object:
 
     # Handle Supabase pooler format: postgres.<project-ref>:password@host/db
     # and standard postgres:password@host/db or postgres@host/db
+    # Pattern matches: postgres (with optional .project-ref), then optional :password, then @
+    # Preserve project_ref (.tuayiqyqxvsiysivexmk) for Supabase pooler tenant identification
+    def _rewrite_user(match):
+        scheme = match.group(1)
+        project_ref = match.group(2) or ""  # .tuayiqyqxvsiysivexmk
+        password_part = match.group(3)  # :password or None
+        if password_part:
+            # password_part includes leading ':', so strip it
+            password = password_part[1:]
+        else:
+            password = migration_password
+        return f"{scheme}://guriq_migration{project_ref}:{password}@"
+
     migration_url = re.sub(
         r'^(postgresql|postgres)://postgres(\.\w+)?(:[^@]+)?@',
-        rf'\1://guriq_migration:{migration_password}@',
+        _rewrite_user,
         migration_url
     )
 
