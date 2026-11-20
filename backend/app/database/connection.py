@@ -67,6 +67,20 @@ def _make_runtime_engine(url: str) -> object:
     runtime_url = url_without_query
     app_password = os.getenv("GURIQ_APP_PASSWORD")
 
+    # Safe diagnostics: report variable presence and basic properties
+    # without logging credentials
+    app_pw_set = app_password is not None
+    app_pw_len = len(app_password) if app_pw_set else 0
+    app_pw_stripped = app_password.strip() if app_pw_set else ""
+    app_pw_has_quotes = app_pw_stripped.startswith('"') and app_pw_stripped.endswith('"') if app_pw_set else False
+    if app_pw_has_quotes:
+        app_pw_stripped = app_pw_stripped[1:-1]
+    print(
+        f"[DB-DIAG] runtime: GURIQ_APP_PASSWORD present={app_pw_set} len={app_pw_len} "
+        f"stripped_len={len(app_pw_stripped)} has_quotes={app_pw_has_quotes} role=guriq_app",
+        file=sys.stderr, flush=True,
+    )
+
     # Handle Supabase pooler format: postgres.<project-ref>:password@host/db
     # and standard postgres:password@host/db or postgres@host/db
     # Pattern matches: postgres (with optional .project-ref), then optional :password, then @
@@ -79,7 +93,7 @@ def _make_runtime_engine(url: str) -> object:
             # password_part includes leading ':', so strip it
             password = password_part[1:]
         else:
-            password = app_password
+            password = app_pw_stripped if app_pw_stripped else app_password
         return f"{scheme}://guriq_app{project_ref}:{password}@"
 
     runtime_url = re.sub(
@@ -150,6 +164,19 @@ def _make_migration_engine(url: str) -> object:
     migration_url = url_without_query
     migration_password = os.getenv("GURIQ_MIGRATION_PASSWORD")
 
+    # Safe diagnostics: report variable presence and basic properties
+    mig_pw_set = migration_password is not None
+    mig_pw_len = len(migration_password) if mig_pw_set else 0
+    mig_pw_stripped = migration_password.strip() if mig_pw_set else ""
+    mig_pw_has_quotes = mig_pw_stripped.startswith('"') and mig_pw_stripped.endswith('"') if mig_pw_set else False
+    if mig_pw_has_quotes:
+        mig_pw_stripped = mig_pw_stripped[1:-1]
+    print(
+        f"[DB-DIAG] migration: GURIQ_MIGRATION_PASSWORD present={mig_pw_set} len={mig_pw_len} "
+        f"stripped_len={len(mig_pw_stripped)} has_quotes={mig_pw_has_quotes} role=guriq_migration",
+        file=sys.stderr, flush=True,
+    )
+
     # Handle Supabase pooler format: postgres.<project-ref>:password@host/db
     # and standard postgres:password@host/db or postgres@host/db
     # Pattern matches: postgres (with optional .project-ref), then optional :password, then @
@@ -162,7 +189,7 @@ def _make_migration_engine(url: str) -> object:
             # password_part includes leading ':', so strip it
             password = password_part[1:]
         else:
-            password = migration_password
+            password = mig_pw_stripped if mig_pw_stripped else migration_password
         return f"{scheme}://guriq_migration{project_ref}:{password}@"
 
     migration_url = re.sub(
