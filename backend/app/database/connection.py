@@ -67,11 +67,12 @@ def _make_runtime_engine(url: str) -> object:
     runtime_url = url_without_query
     app_password = os.getenv("GURIQ_APP_PASSWORD")
 
-    # Handle Supabase pooler format: postgres.<project-ref> and standard postgres
-    # Pattern matches: postgres. (with project ref) or postgres (standard)
+    # Handle Supabase pooler format: postgres.<project-ref>:password@host/db
+    # and standard postgres:password@host/db or postgres@host/db
+    # Pattern matches: postgres (with optional .project-ref), then :password or @
     runtime_url = re.sub(
-        r'^(postgresql|postgres)://postgres(\.\w+)?(:|@)',
-        rf'\1://guriq_app:{app_password}\3',
+        r'^(postgresql|postgres)://postgres(\.\w+)?(:[^@]+)?@',
+        rf'\1://guriq_app:{app_password}@',
         runtime_url
     )
 
@@ -137,10 +138,11 @@ def _make_migration_engine(url: str) -> object:
     migration_url = url_without_query
     migration_password = os.getenv("GURIQ_MIGRATION_PASSWORD")
 
-    # Handle Supabase pooler format: postgres.<project-ref> and standard postgres
+    # Handle Supabase pooler format: postgres.<project-ref>:password@host/db
+    # and standard postgres:password@host/db or postgres@host/db
     migration_url = re.sub(
-        r'^(postgresql|postgres)://postgres(\.\w+)?(:|@)',
-        rf'\1://guriq_migration:{migration_password}\3',
+        r'^(postgresql|postgres)://postgres(\.\w+)?(:[^@]+)?@',
+        rf'\1://guriq_migration:{migration_password}@',
         migration_url
     )
 
