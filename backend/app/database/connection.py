@@ -1,6 +1,7 @@
 from sqlalchemy import create_engine
 from app.config import Settings
 import os
+import re
 
 settings = Settings()
 DATABASE_URL = settings.DATABASE_URL
@@ -65,20 +66,14 @@ def _make_runtime_engine(url: str) -> object:
     # Replace postgres user with guriq_app for runtime, using GURIQ_APP_PASSWORD
     runtime_url = url_without_query
     app_password = os.getenv("GURIQ_APP_PASSWORD")
-    if runtime_url.startswith("postgresql://postgres:"):
-        # postgresql://postgres:password@host/db -> postgresql://guriq_app:APP_PASSWORD@host/db
-        rest = runtime_url.split("@", 1)[1]
-        runtime_url = f"postgresql://guriq_app:{app_password}@{rest}"
-    elif runtime_url.startswith("postgresql://postgres@"):
-        # postgresql://postgres@host/db -> postgresql://guriq_app:APP_PASSWORD@host/db
-        rest = runtime_url.split("@", 1)[1]
-        runtime_url = f"postgresql://guriq_app:{app_password}@{rest}"
-    elif runtime_url.startswith("postgres://postgres:"):
-        rest = runtime_url.split("@", 1)[1]
-        runtime_url = f"postgres://guriq_app:{app_password}@{rest}"
-    elif runtime_url.startswith("postgres://postgres@"):
-        rest = runtime_url.split("@", 1)[1]
-        runtime_url = f"postgres://guriq_app:{app_password}@{rest}"
+
+    # Handle Supabase pooler format: postgres.<project-ref> and standard postgres
+    # Pattern matches: postgres. (with project ref) or postgres (standard)
+    runtime_url = re.sub(
+        r'^(postgresql|postgres)://postgres(\.\w+)?(:|@)',
+        rf'\1://guriq_app:{app_password}\3',
+        runtime_url
+    )
 
     return create_engine(runtime_url, connect_args=args)
 
@@ -141,20 +136,13 @@ def _make_migration_engine(url: str) -> object:
     # Replace postgres user with guriq_migration for migrations, using GURIQ_MIGRATION_PASSWORD
     migration_url = url_without_query
     migration_password = os.getenv("GURIQ_MIGRATION_PASSWORD")
-    if migration_url.startswith("postgresql://postgres:"):
-        # postgresql://postgres:password@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
-        rest = migration_url.split("@", 1)[1]
-        migration_url = f"postgresql://guriq_migration:{migration_password}@{rest}"
-    elif migration_url.startswith("postgresql://postgres@"):
-        # postgresql://postgres@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
-        rest = migration_url.split("@", 1)[1]
-        migration_url = f"postgresql://guriq_migration:{migration_password}@{rest}"
-    elif migration_url.startswith("postgres://postgres:"):
-        rest = migration_url.split("@", 1)[1]
-        migration_url = f"postgres://guriq_migration:{migration_password}@{rest}"
-    elif migration_url.startswith("postgres://postgres@"):
-        rest = migration_url.split("@", 1)[1]
-        migration_url = f"postgres://guriq_migration:{migration_password}@{rest}"
+
+    # Handle Supabase pooler format: postgres.<project-ref> and standard postgres
+    migration_url = re.sub(
+        r'^(postgresql|postgres)://postgres(\.\w+)?(:|@)',
+        rf'\1://guriq_migration:{migration_password}\3',
+        migration_url
+    )
 
     return create_engine(migration_url, connect_args=args)
 
