@@ -301,5 +301,118 @@ class TestAlembicEnvBootstrap:
         assert "postgres:pass" not in database_url
 
 
+class TestProductionUsernameValidation:
+    """Test that invalid production usernames fail closed."""
+
+    def test_invalid_production_username_raises_runtime_error(self):
+        """Invalid production username (not postgres or postgres.project_ref) should raise RuntimeError."""
+        from app.database.connection import _make_runtime_engine
+
+        # This username format is invalid for Supabase pooler
+        with pytest.raises(RuntimeError) as exc_info:
+            _make_runtime_engine("postgresql://invaliduser:pass@host:5432/db")
+
+        assert "does not match expected format" in str(exc_info.value)
+        assert "postgres.<project_ref>" in str(exc_info.value)
+
+    def test_missing_project_reference_raises_runtime_error(self):
+        """Username without project_ref (not postgres) should fail in production-like context."""
+        from app.database.connection import _make_runtime_engine
+
+        # A username like 'admin' or 'other' should fail
+        with pytest.raises(RuntimeError) as exc_info:
+            _make_runtime_engine("postgresql://admin:pass@host:5432/db")
+
+        assert "does not match expected format" in str(exc_info.value)
+
+    def test_migration_invalid_username_raises_runtime_error(self):
+        """Invalid production username should also fail for migration engine."""
+        from app.database.connection import _make_migration_engine
+
+        with pytest.raises(RuntimeError) as exc_info:
+            _make_migration_engine("postgresql://admin:pass@host:5432/db")
+
+        assert "does not match expected format" in str(exc_info.value)
+
+
+class TestSpecialCharacterPasswordRoundTrip:
+    """Test that special characters in passwords are handled correctly."""
+
+    def test_runtime_password_special_chars(self):
+        """Runtime engine handles special characters in passwords correctly."""
+        from app.database.connection import _make_runtime_engine
+        from urllib.parse import quote
+
+        # Password with special chars that need URL encoding
+        password = "test@p:ass%word"
+        encoded_pwd = quote(password, safe='')
+        engine = _make_runtime_engine(
+            f"postgresql://postgres.tuayiqyqxvsiysivexmk:{encoded_pwd}@host:5432/db?sslmode=require"
+        )
+        # Engine created successfully, username correct, query params preserved
+        assert engine.url.username == "guriq_app.tuayiqyqxvsiysivexmk"
+        assert engine.url.query.get("sslmode") == "require"
+        # Engine URL renders correctly (password masked for security)
+        assert "guriq_app.tuayiqyqxvsiysivexmk" in str(engine.url)
+
+    def test_migration_password_special_chars(self):
+        """Migration engine handles special characters in passwords correctly."""
+        from app.database.connection import _make_migration_engine
+        from urllib.parse import quote
+
+        password = "test@p:ass%word"
+        encoded_pwd = quote(password, safe='')
+        engine = _make_migration_engine(
+            f"postgresql://postgres.tuayiqyqxvsiysivexmk:{encoded_pwd}@host:5432/db?sslmode=require"
+        )
+        assert engine.url.username == "guriq_migration.tuayiqyqxvsiysivexmk"
+        assert engine.url.query.get("sslmode") == "require"
+        assert "guriq_migration.tuayiqyqxvsiysivexmk" in str(engine.url)
+
+    def test_password_with_at_colon_percent(self):
+        """Test various special characters that need URL encoding."""
+        from app.database.connection import _make_runtime_engine
+        from urllib.parse import quote
+
+        test_passwords = [
+            "test@p:ass%word",
+            "pass@word",
+            "p@ss:w%rd",
+            "simple",
+            "test@pass:word%100",
+        ]
+
+        for pwd in test_passwords:
+            encoded_pwd = quote(pwd, safe='')
+            engine = _make_runtime_engine(
+                f"postgresql://postgres.tuayiqyqxvsiysivexmk:{encoded_pwd}@host:5432/db?sslmode=require"
+            )
+            assert engine.url.username == "guriq_app.tuayiqyqxvsiysivexmk"
+            assert engine.url.query.get("sslmode") == "require"
+            assert "guriq_app.tuayiqyqxvsiysivexmk" in str(engine.url)
+
+
+class TestSQLiteBehaviorUnchanged:
+    """Verify SQLite test behavior is unchanged."""
+
+    def test_sqlite_returns_original_url(self):
+        """SQLite URLs should be returned unchanged."""
+        from app.database.connection import _make_runtime_engine
+
+        engine = _make_runtime_engine("sqlite:///:memory:")
+        url_str = str(engine.url)
+        assert "sqlite:///:memory:" in url_str
+        # SQLite doesn't have username/password
+        assert engine.url.username is None
+
+    def test_sqlite_migration_engine_unchanged(self):
+        """Migration engine with SQLite should return original URL."""
+        from app.database.connection import _make_migration_engine
+
+        engine = _make_migration_engine("sqlite:///:memory:")
+        url_str = str(engine.url)
+        assert "sqlite:///:memory:" in url_str
+
+
 if __name__ == "__main__":
     pytest.main([__file__, "-v", "--no-cov"])
