@@ -340,7 +340,7 @@ async def lifespan(app: FastAPI):
         _diag_logger.warning("STARTUP-DIAG failed: %s", _exc)
         print("[lifespan] STARTUP-DIAG failed: %s" % _exc, file=sys.stderr, flush=True)
 
-    # STEP 1-4: Runtime engine credential diagnostic (internal, runs at startup BEFORE yield)
+    # STEP 1-4: Runtime engine credential diagnostic (internal, runs at startup BEFORE Alembic upgrade)
     try:
         from app.database.connection import engine as runtime_engine
         from sqlalchemy import text
@@ -387,7 +387,9 @@ async def lifespan(app: FastAPI):
         # TEST B: SQLAlchemy engine with actual production engine
         sqlalchemy_result = "FAILED"
         try:
-            with runtime_engine.connect() as conn:
+            # Use the runtime_engine from connection.py (imported above)
+            from app.database.connection import engine as runtime_engine_2
+            with runtime_engine_2.connect() as conn:
                 result = conn.execute(text("SELECT current_user, current_database()"))
                 row = result.fetchone()
                 sqlalchemy_result = f"SUCCESS user={row[0]} db={row[1]}"
@@ -409,8 +411,59 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"[DB-DIAG] diagnostic_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
+    if not Settings().DEBUG:
+        use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
+        target = "0007_remediate_svc_bypass" if use_bootstrap else "head"
+        print(f"[lifespan] DEBUG=False -> running alembic upgrade target={target} bootstrap={use_bootstrap}", file=sys.stderr, flush=True)
+        try:
+            _run_alembic_upgrade()
+            print(f"[lifespan] alembic upgrade target={target} OK", file=sys.stderr, flush=True)
+        except BaseException as _exc:
+            import traceback as _tb
+            print(f"[lifespan] alembic upgrade target={target} FAILED", file=sys.stderr, flush=True)
+            print(_tb.format_exc(), file=sys.stderr, flush=True)
+            raise
+    else:
+        print("[lifespan] DEBUG=True -> skipping alembic upgrade", file=sys.stderr, flush=True)
+
+    await init_rate_limiter()
+    print("[lifespan] rate limiter initialized", file=sys.stderr, flush=True)
+
+    # ---------------------------------------------------------------------
+    # Diagnostics (non-secret only): log sanitized database target + version
+    # so production deploys can be debugged without exposing credentials.
+    # ---------------------------------------------------------------------
+    _diag_logger = logging.getLogger("app.startup")
+    try:
+        from urllib.parse import urlparse as _urlparse
+        _s = Settings()
+        _db = _urlparse(_s.DATABASE_URL)
+        _diag_logger.info(
+            "STARTUP-DIAG db_host=%s db_port=%s db_name=%s db_user=%s "
+            "ai_provider=%s auth_cookie_secure=%s debug=%s",
+            _db.hostname, _db.port, _db.path.lstrip("/"), _db.username,
+            _s.AI_PROVIDER, _s.AUTH_COOKIE_SECURE, _s.DEBUG,
+        )
+        # Mirror to stderr so it appears in Render's log stream even when
+        # the logging handler is not yet configured.
+        print(
+            "[lifespan] STARTUP-DIAG db_host=%s db_port=%s db_name=%s db_user=%s "
+            "ai_provider=%s auth_cookie_secure=%s debug=%s" % (
+                _db.hostname, _db.port, _db.path.lstrip("/"), _db.username,
+                _s.AI_PROVIDER, _s.AUTH_COOKIE_SECURE, _s.DEBUG,
+            ),
+            file=sys.stderr, flush=True,
+        )
+    except Exception as _exc:
+        _diag_logger.warning("STARTUP-DIAG failed: %s", _exc)
+        print("[lifespan] STARTUP-DIAG failed: %s" % _exc, file=sys.stderr, flush=True)
+
     print("[lifespan] startup complete; yielding", file=sys.stderr, flush=True)
     yield
+    print("[lifespan] shutdown begin", file=sys.stderr, flush=True)
+    # Shutdown
+    await shutdown_rate_limiter()
+    print("[lifespan] shutdown complete", file=sys.stderr, flush=True)
     print("[lifespan] shutdown begin", file=sys.stderr, flush=True)
     # Shutdown
     await shutdown_rate_limiter()
