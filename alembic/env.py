@@ -85,6 +85,25 @@ if database_url:
                     "GURIQ_MIGRATION_PASSWORD is required for normal migration mode. "
                     "Set GURIQ_MIGRATION_PASSWORD or use ALEMBIC_BOOTSTRAP=1 for initial bootstrap."
                 )
+            # Normalize password: strip surrounding whitespace and matching outer quotes
+            # (Render may inject passwords with surrounding quotes/whitespace)
+            original_len = len(migration_password)
+            migration_password = migration_password.strip()
+            stripped_len = len(migration_password)
+            quote_removed = False
+            if len(migration_password) >= 2:
+                if (migration_password[0] == '"' and migration_password[-1] == '"') or \
+                   (migration_password[0] == "'" and migration_password[-1] == "'"):
+                    migration_password = migration_password[1:-1]
+                    quote_removed = True
+            # Safe diagnostic logging - never log the password itself
+            has_boundary_whitespace = original_len != stripped_len
+            print(
+                f"[DB-DIAG] alembic: GURIQ_MIGRATION_PASSWORD present=True "
+                f"original_len={original_len} stripped_len={len(migration_password)} "
+                f"boundary_whitespace={has_boundary_whitespace} quotes_removed={quote_removed}",
+                file=sys.stderr, flush=True,
+            )
             migration_url = url_without_query
             # Handle Supabase pooler format: postgres.project_ref (with dot)
             # Use SQLAlchemy's URL parsing for robust handling
