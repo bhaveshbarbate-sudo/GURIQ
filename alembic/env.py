@@ -86,15 +86,58 @@ if database_url:
             )
             # Use the postgres superuser URL (no rewrite)
         else:
-            migration_url = database_url
-            if migration_url.startswith('postgresql://postgres:'):
-                migration_url = migration_url.replace('postgresql://postgres:', 'postgresql://guriq_migration:', 1)
-            elif migration_url.startswith('postgresql://postgres@'):
-                migration_url = migration_url.replace('postgresql://postgres@', 'postgresql://guriq_migration@', 1)
-            elif migration_url.startswith('postgres://postgres:'):
-                migration_url = migration_url.replace('postgres://postgres:', 'postgres://guriq_migration:', 1)
-            elif migration_url.startswith('postgres://postgres@'):
-                migration_url = migration_url.replace('postgres://postgres@', 'postgres://guriq_migration@', 1)
+            # Normal mode: Rewrite URL to use guriq_migration role with GURIQ_MIGRATION_PASSWORD
+            migration_password = os.getenv("GURIQ_MIGRATION_PASSWORD")
+            if not migration_password:
+                raise RuntimeError(
+                    "GURIQ_MIGRATION_PASSWORD is required for normal migration mode. "
+                    "Set GURIQ_MIGRATION_PASSWORD or use ALEMBIC_BOOTSTRAP=1 for initial bootstrap."
+                )
+            # Normalize password: strip surrounding whitespace and matching outer quotes
+            # (Render may inject passwords with surrounding quotes/whitespace)
+            original_len = len(migration_password)
+            migration_password = migration_password.strip()
+            stripped_len = len(migration_password)
+            quote_removed = False
+            if len(migration_password) >= 2:
+                if (migration_password[0] == '"' and migration_password[-1] == '"') or \
+                   (migration_password[0] == "'" and migration_password[-1] == "'"):
+                    migration_password = migration_password[1:-1]
+                    quote_removed = True
+            # Safe diagnostic logging - never log the password itself
+            has_boundary_whitespace = original_len != stripped_len
+            print(
+                f"[DB-DIAG] alembic: GURIQ_MIGRATION_PASSWORD present=True "
+                f"original_len={original_len} stripped_len={len(migration_password)} "
+                f"boundary_whitespace={has_boundary_whitespace} quotes_removed={quote_removed}",
+                file=sys.stderr, flush=True,
+            )
+
+            # Handle Supabase pooler format: postgres.project_ref (with dot)
+            # Use SQLAlchemy's URL parsing for robust handling
+            from sqlalchemy.engine import make_url
+            sa_url = make_url(database_url)
+
+            # Check if username starts with "postgres" (either "postgres" or "postgres.project_ref")
+            if sa_url.username and sa_url.username.startswith("postgres"):
+                # Extract project_ref if present (format: postgres.project_ref)
+                if sa_url.username == "postgres":
+                    new_username = "guriq_migration"
+                else:
+                    # postgres.project_ref -> guriq_migration.project_ref
+                    project_ref = sa_url.username[len("postgres."):]
+                    new_username = f"guriq_migration.{project_ref}"
+
+                # Reconstruct URL with new username and migration password
+                migration_url = str(sa_url.set(
+                    username=new_username,
+                    password=migration_password,
+                ))
+            else:
+                raise RuntimeError(
+                    f"DATABASE_URL username '{sa_url.username}' does not match expected format 'postgres' or 'postgres.<project_ref>'. "
+                    "Cannot determine migration role username."
+                )
             database_url = migration_url
     config.set_main_option('sqlalchemy.url', database_url)
 
