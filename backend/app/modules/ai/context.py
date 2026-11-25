@@ -151,12 +151,9 @@ def load_user_context(user: User) -> UserContext:
     if user is None:
         raise ValueError("user must not be None.")
 
-    # Lazy import of get_db so that test-time monkeypatches to
-    # app.core.dependencies.get_db (or other dependency overrides)
-    # are visible even when this module was imported before the patch.
-    from app.core.dependencies import get_db
-
-    db = next(get_db())
+    # Use user-scoped session for RLS context
+    from app.database.session import get_user_scoped_session
+    db = get_user_scoped_session(user)
     try:
         profile = get_profile_for_user(user)
         skills_practiced = _load_skills_practiced(db, user.id)
