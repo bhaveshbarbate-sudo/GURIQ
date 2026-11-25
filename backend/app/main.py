@@ -341,6 +341,76 @@ async def lifespan(app: FastAPI):
         print("[lifespan] STARTUP-DIAG failed: %s" % _exc, file=sys.stderr, flush=True)
 
     print("[lifespan] startup complete; yielding", file=sys.stderr, flush=True)
+
+    # STEP 1-4: Runtime engine credential diagnostic (internal, runs at startup)
+    try:
+        from app.database.connection import engine as runtime_engine
+        from sqlalchemy import text
+        import psycopg2
+        from sqlalchemy.engine import make_url
+
+        # Extract effective credentials from the actual runtime engine
+        url = make_url(str(runtime_engine.url))
+        effective_user = url.username
+        effective_host = url.host
+        effective_port = url.port
+        effective_db = url.database
+        effective_driver = url.drivername
+        pw_present = url.password is not None
+        pw_len = len(url.password) if url.password else 0
+
+        print(
+            f"[DB-DIAG] runtime_engine_config username={effective_user} "
+            f"host={effective_host} port={effective_port} database={effective_db} "
+            f"driver={effective_driver} pw_present={pw_present} pw_len={pw_len}",
+            file=sys.stderr, flush=True,
+        )
+
+        # TEST A: Direct psycopg2.connect() with effective credentials
+        direct_result = "FAILED"
+        try:
+            conn = psycopg2.connect(
+                host=effective_host,
+                port=effective_port,
+                dbname=effective_db,
+                user=effective_user,
+                password=url.password,
+                sslmode="require",
+                connect_timeout=10,
+            )
+            with conn.cursor() as cur:
+                cur.execute("SELECT current_user, current_database()")
+                row = cur.fetchone()
+                direct_result = f"SUCCESS user={row[0]} db={row[1]}"
+            conn.close()
+        except Exception as e:
+            direct_result = f"FAILED: {type(e).__name__}"
+
+        # TEST B: SQLAlchemy engine with actual production engine
+        sqlalchemy_result = "FAILED"
+        try:
+            with runtime_engine.connect() as conn:
+                result = conn.execute(text("SELECT current_user, current_database()"))
+                row = result.fetchone()
+                sqlalchemy_result = f"SUCCESS user={row[0]} db={row[1]}"
+        except Exception as e:
+            sqlalchemy_result = f"FAILED: {type(e).__name__}"
+
+        print(
+            f"[DB-DIAG] direct_psycopg2={direct_result} "
+            f"sqlalchemy_engine={sqlalchemy_result} "
+            f"effective_username={effective_user} "
+            f"effective_host={effective_host} "
+            f"effective_port={effective_port} "
+            f"effective_database={effective_db} "
+            f"engine_password_present={pw_present} "
+            f"engine_password_length={pw_len}",
+            file=sys.stderr, flush=True,
+        )
+
+    except Exception as e:
+        print(f"[DB-DIAG] diagnostic_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+
     yield
     print("[lifespan] shutdown begin", file=sys.stderr, flush=True)
     # Shutdown
