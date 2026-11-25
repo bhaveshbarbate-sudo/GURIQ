@@ -119,10 +119,21 @@ def _make_runtime_engine(url: str) -> object:
 
     # Preserve existing query parameters and SSL settings
     # The set() method preserves query parameters automatically
+    # Pass URL object directly to create_engine to avoid password masking
+    # str(URL) masks password as ***, which would be sent as literal password
 
-    runtime_url = str(new_sa_url)
+    # PHASE 4: Safe production diagnostics - log connection parameters without credentials
+    print(
+        f"[DB-DIAG] runtime: engine_created credential_present={app_password is not None} "
+        f"credential_length={len(app_password) if app_password else 0} "
+        f"has_whitespace={app_password != app_password.strip() if app_password else False} "
+        f"effective_username={new_username} hostname={new_sa_url.host} "
+        f"port={new_sa_url.port} database={new_sa_url.database} "
+        f"dialect={new_sa_url.drivername}",
+        file=sys.stderr, flush=True,
+    )
 
-    return create_engine(runtime_url, connect_args=args)
+    return create_engine(new_sa_url, connect_args=args)
 
 
 def _make_migration_engine(url: str) -> object:
@@ -235,9 +246,21 @@ def _make_migration_engine(url: str) -> object:
     )
 
     # Preserve existing query parameters and SSL settings
-    migration_url = str(new_sa_url)
+    # Pass URL object directly to create_engine to avoid password masking
+    # str(URL) masks password as ***, which would be sent as literal password
 
-    return create_engine(migration_url, connect_args=args)
+    # PHASE 4: Safe production diagnostics - log connection parameters without credentials
+    print(
+        f"[DB-DIAG] migration: engine_created credential_present={migration_password is not None} "
+        f"credential_length={len(migration_password) if migration_password else 0} "
+        f"has_whitespace={migration_password != migration_password.strip() if migration_password else False} "
+        f"effective_username={new_username} hostname={new_sa_url.host} "
+        f"port={new_sa_url.port} database={new_sa_url.database} "
+        f"dialect={new_sa_url.drivername}",
+        file=sys.stderr, flush=True,
+    )
+
+    return create_engine(new_sa_url, connect_args=args)
 
 
 # Runtime engine: guriq_app (NOBYPASSRLS)
