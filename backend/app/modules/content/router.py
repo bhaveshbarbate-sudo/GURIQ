@@ -259,7 +259,7 @@ def submit_exercise(
     # Validate version matches identity
     if payload.exercise_identity_id != exercise_identity_id:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Exercise identity ID in path and body must match.",
         )
     
@@ -275,7 +275,7 @@ def submit_exercise(
         # Validate exact version match
         if payload.exercise_version_id != published_version.id:
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
                 detail="Submitted version does not match currently published version.",
             )
         
@@ -347,7 +347,7 @@ def submit_exercise(
         )
     except ValueError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         )
 

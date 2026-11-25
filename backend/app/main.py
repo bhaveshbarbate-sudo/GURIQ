@@ -340,9 +340,7 @@ async def lifespan(app: FastAPI):
         _diag_logger.warning("STARTUP-DIAG failed: %s", _exc)
         print("[lifespan] STARTUP-DIAG failed: %s" % _exc, file=sys.stderr, flush=True)
 
-    print("[lifespan] startup complete; yielding", file=sys.stderr, flush=True)
-
-    # STEP 1-4: Runtime engine credential diagnostic (internal, runs at startup)
+    # STEP 1-4: Runtime engine credential diagnostic (internal, runs at startup BEFORE yield)
     try:
         from app.database.connection import engine as runtime_engine
         from sqlalchemy import text
@@ -411,6 +409,7 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"[DB-DIAG] diagnostic_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
+    print("[lifespan] startup complete; yielding", file=sys.stderr, flush=True)
     yield
     print("[lifespan] shutdown begin", file=sys.stderr, flush=True)
     # Shutdown

@@ -257,7 +257,7 @@ def generate_weekly_review(
         review = generate_weekly_review_for_user(db, current_user, week_start_date)
     except ValueError as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         )
 

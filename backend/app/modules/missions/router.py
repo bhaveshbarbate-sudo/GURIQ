@@ -229,7 +229,7 @@ def _reflection_to_response(reflection_orm: Reflection) -> ReflectionResponse:
                 "Missions cannot be generated without an active roadmap."
             ),
         },
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+        status.HTTP_422_UNPROCESSABLE_ENTITY: {
             "description": (
                 "Mission validation failed (malformed AI output or "
                 "missing profile data)."
@@ -285,7 +285,7 @@ def post_missions(
         # AI output failed validation, or required profile data is missing.
         # Safe to expose the message to the client.
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         )
     except MissionProviderError:
@@ -576,7 +576,7 @@ def post_mission_complete(
                 "authenticated user."
             ),
         },
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+        status.HTTP_422_UNPROCESSABLE_ENTITY: {
             "description": (
                 "Invalid reflection payload (empty content, content "
                 "too long) or invalid lifecycle state (mission has "
@@ -618,25 +618,25 @@ def post_mission_reflection(
     # safe message (rather than leaking Pydantic internals).
     if not isinstance(payload, dict):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Request body must be a JSON object.",
         )
 
     content = payload.get("content")
     if not isinstance(content, str):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Field 'content' must be a string.",
         )
     stripped = content.strip()
     if not stripped:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Field 'content' must not be empty or whitespace-only.",
         )
     if len(content) > MAX_REFLECTION_LEN:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=(
                 f"Field 'content' must be at most {MAX_REFLECTION_LEN} "
                 f"characters."
@@ -644,7 +644,7 @@ def post_mission_reflection(
         )
     if len(content) < MIN_REFLECTION_LEN:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=(
                 f"Field 'content' must be at least {MIN_REFLECTION_LEN} "
                 f"character."
@@ -659,7 +659,7 @@ def post_mission_reflection(
         # Defensive: Pydantic validation should have been caught
         # above, but if anything slips through, return a safe 422.
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Invalid reflection payload.",
         ) from exc
 
@@ -678,7 +678,7 @@ def post_mission_reflection(
         # The mission has not been attempted. The user must complete
         # the mission before reflecting on it.
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=str(exc),
         )
     except MissionPersistenceError:

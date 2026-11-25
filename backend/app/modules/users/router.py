@@ -175,7 +175,7 @@ def get_my_profile(
                 }
             },
         },
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+        status.HTTP_422_UNPROCESSABLE_ENTITY: {
             "description": (
                 "Validation error in the request body "
                 "(e.g. age out of range, name too long)."

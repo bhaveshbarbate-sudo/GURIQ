@@ -168,7 +168,7 @@ def _node_to_response(node, similarity_score: float) -> MemoryNodeResponse:
                 }
             },
         },
-        status.HTTP_422_UNPROCESSABLE_CONTENT: {
+        status.HTTP_422_UNPROCESSABLE_ENTITY: {
             "description": "Validation error (e.g., query too short/long, invalid node_type).",
         },
     },
@@ -233,7 +233,7 @@ def search_memory(
     }
     if node_type is not None and node_type not in valid_types:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=(
                 f"Invalid node_type: '{node_type}'. "
                 f"Must be one of: {', '.join(sorted(valid_types))}."
