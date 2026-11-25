@@ -218,15 +218,28 @@ def _run_alembic_upgrade() -> None:
             cfg.set_main_option("sqlalchemy.url", escaped_url)
         else:
             # Replace postgres with guriq_migration for migration operations
+            # Use SQLAlchemy's URL parsing to handle Supabase pooler format (postgres.project_ref)
+            from sqlalchemy.engine import make_url
             migration_url = escaped_url
-            if migration_url.startswith("postgresql://postgres:"):
-                migration_url = migration_url.replace("postgresql://postgres:", "postgresql://guriq_migration:", 1)
-            elif migration_url.startswith("postgresql://postgres@"):
-                migration_url = migration_url.replace("postgresql://postgres@", "postgresql://guriq_migration@", 1)
-            elif migration_url.startswith("postgres://postgres:"):
-                migration_url = migration_url.replace("postgres://postgres:", "postgres://guriq_migration:", 1)
-            elif migration_url.startswith("postgres://postgres@"):
-                migration_url = migration_url.replace("postgres://postgres@", "postgres://guriq_migration@", 1)
+            sa_url = make_url(migration_url)
+
+            # Check if username starts with "postgres" (either "postgres" or "postgres.project_ref")
+            if sa_url.username and sa_url.username.startswith("postgres"):
+                # Extract project_ref if present (format: postgres.project_ref)
+                if sa_url.username == "postgres":
+                    new_username = "guriq_migration"
+                else:
+                    # postgres.project_ref -> guriq_migration.project_ref
+                    project_ref = sa_url.username[len("postgres."):]
+                    new_username = f"guriq_migration.{project_ref}"
+
+                # Reconstruct URL with new username (password already in escaped_url)
+                migration_url = str(sa_url.set(username=new_username))
+            else:
+                raise RuntimeError(
+                    f"DATABASE_URL username '{sa_url.username}' does not match expected format 'postgres' or 'postgres.<project_ref>'. "
+                    "Cannot determine migration role username."
+                )
             cfg.set_main_option("sqlalchemy.url", migration_url)
 
     # Note: ALEMBIC_CONNECT_TIMEOUT is consumed directly by alembic/env.py

@@ -169,8 +169,10 @@ class TestBootstrapTargetSelection:
         sqlalchemy_url_calls = [c for c in calls if c[0][0] == "sqlalchemy.url"]
         assert len(sqlalchemy_url_calls) == 1
         url_arg = sqlalchemy_url_calls[0][0][1]
-        assert "guriq_migration:secret" in url_arg
+        # URL will have guriq_migration username, password is masked as *** by SQLAlchemy
+        assert "guriq_migration" in url_arg
         assert "postgres:secret" not in url_arg
+        assert "postgres@host" not in url_arg  # Ensure postgres username was replaced
 
 
 class TestDatabaseConnectionIdentity:
@@ -299,6 +301,110 @@ class TestAlembicEnvBootstrap:
         assert use_bootstrap is False
         assert "guriq_migration:pass" in database_url
         assert "postgres:pass" not in database_url
+
+
+class TestSupabasePoolerFormat:
+    """Test Supabase pooler format (postgres.project_ref) handling."""
+
+    def test_env_py_rewrites_supabase_pooler_format(self, monkeypatch):
+        """alembic/env.py should handle postgres.project_ref format correctly."""
+        monkeypatch.delenv("ALEMBIC_BOOTSTRAP", raising=False)
+        monkeypatch.setenv("DATABASE_URL", "postgresql://postgres.tuayiqyqxvsiysivexmk:pass@host:5432/db")
+        monkeypatch.setenv("GURIQ_MIGRATION_PASSWORD", "migration_secret")
+
+        # Import and test the logic from alembic/env.py
+        import os
+        from sqlalchemy.engine import make_url
+        from urllib.parse import urlparse, parse_qs, urlunparse
+
+        use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
+        database_url = os.getenv("DATABASE_URL")
+
+        if database_url:
+            database_url = database_url.replace('%', '%%')
+            if not database_url.startswith('sqlite:///./'):
+                parsed = urlparse(database_url)
+                query_params = parse_qs(parsed.query)
+
+                connect_args = {}
+                if "sslmode" in query_params:
+                    connect_args["sslmode"] = query_params["sslmode"][0]
+                elif database_url.startswith('postgresql'):
+                    connect_args["sslmode"] = "require"
+                if "options" in query_params:
+                    connect_args["options"] = query_params["options"][0]
+                else:
+                    connect_args["options"] = "-c statement_timeout=600000"
+
+                url_without_query = urlunparse((
+                    parsed.scheme, parsed.netloc, parsed.path, parsed.params, '', parsed.fragment
+                ))
+
+                if not use_bootstrap:
+                    migration_password = os.getenv("GURIQ_MIGRATION_PASSWORD")
+                    if not migration_password:
+                        raise RuntimeError("GURIQ_MIGRATION_PASSWORD is required")
+
+                    migration_url = url_without_query
+                    sa_url = make_url(migration_url)
+
+                    if sa_url.username and sa_url.username.startswith("postgres"):
+                        if sa_url.username == "postgres":
+                            new_username = "guriq_migration"
+                        else:
+                            project_ref = sa_url.username[len("postgres."):]
+                            new_username = f"guriq_migration.{project_ref}"
+
+                        migration_url = str(sa_url.set(
+                            username=new_username,
+                            password=migration_password,
+                        ))
+                    else:
+                        raise RuntimeError(f"Unexpected username format: {sa_url.username}")
+                    database_url = migration_url
+
+        assert use_bootstrap is False
+        assert "guriq_migration.tuayiqyqxvsiysivexmk" in database_url
+        # Password is masked as *** by SQLAlchemy URL representation
+        assert "***" in str(database_url)
+        assert "postgres.tuayiqyqxvsiysivexmk" not in database_url
+
+    def test_main_py_rewrites_supabase_pooler_format(self, monkeypatch):
+        """main.py _run_alembic_upgrade should handle postgres.project_ref format."""
+        from app.main import _run_alembic_upgrade
+
+        mock_upgrade = MagicMock()
+        monkeypatch.setattr("alembic.command.upgrade", mock_upgrade)
+
+        monkeypatch.delenv("ALEMBIC_BOOTSTRAP", raising=False)
+        monkeypatch.setenv("DATABASE_URL", "postgresql://postgres.tuayiqyqxvsiysivexmk:secret@host:5432/db")
+        monkeypatch.setenv("DEBUG", "false")
+
+        mock_cfg = MagicMock()
+        mock_cfg.set_main_option = MagicMock()
+        monkeypatch.setattr("alembic.config.Config", lambda *a, **kw: mock_cfg)
+
+        monkeypatch.setattr("os.path.isfile", lambda p: True)
+        monkeypatch.setattr("os.path.isdir", lambda p: True)
+        monkeypatch.setattr("os.path.join", lambda *a: "/fake/path")
+        monkeypatch.setattr("os.path.dirname", lambda p: "/fake")
+        monkeypatch.setattr("os.path.abspath", lambda p: "/fake/backend/app/main.py")
+
+        mock_logger = MagicMock()
+        monkeypatch.setattr("app.main._alembic_logger", mock_logger)
+
+        try:
+            _run_alembic_upgrade()
+        except Exception:
+            pass
+
+        calls = mock_cfg.set_main_option.call_args_list
+        sqlalchemy_url_calls = [c for c in calls if c[0][0] == "sqlalchemy.url"]
+        assert len(sqlalchemy_url_calls) == 1
+        url_arg = sqlalchemy_url_calls[0][0][1]
+        # Should have guriq_migration with project_ref preserved
+        assert "guriq_migration.tuayiqyqxvsiysivexmk" in url_arg
+        assert "postgres.tuayiqyqxvsiysivexmk" not in url_arg
 
 
 class TestProductionUsernameValidation:

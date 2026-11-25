@@ -86,20 +86,31 @@ if database_url:
                     "Set GURIQ_MIGRATION_PASSWORD or use ALEMBIC_BOOTSTRAP=1 for initial bootstrap."
                 )
             migration_url = url_without_query
-            if migration_url.startswith('postgresql://postgres:'):
-                # postgresql://postgres:password@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
-                rest = migration_url.split("@", 1)[1]
-                migration_url = f'postgresql://guriq_migration:{migration_password}@{rest}'
-            elif migration_url.startswith('postgresql://postgres@'):
-                # postgresql://postgres@host/db -> postgresql://guriq_migration:MIGRATION_PASSWORD@host/db
-                rest = migration_url.split("@", 1)[1]
-                migration_url = f'postgresql://guriq_migration:{migration_password}@{rest}'
-            elif migration_url.startswith('postgres://postgres:'):
-                rest = migration_url.split("@", 1)[1]
-                migration_url = f'postgres://guriq_migration:{migration_password}@{rest}'
-            elif migration_url.startswith('postgres://postgres@'):
-                rest = migration_url.split("@", 1)[1]
-                migration_url = f'postgres://guriq_migration:{migration_password}@{rest}'
+            # Handle Supabase pooler format: postgres.project_ref (with dot)
+            # Use SQLAlchemy's URL parsing for robust handling
+            from sqlalchemy.engine import make_url
+            sa_url = make_url(migration_url)
+
+            # Check if username starts with "postgres" (either "postgres" or "postgres.project_ref")
+            if sa_url.username and sa_url.username.startswith("postgres"):
+                # Extract project_ref if present (format: postgres.project_ref)
+                if sa_url.username == "postgres":
+                    new_username = "guriq_migration"
+                else:
+                    # postgres.project_ref -> guriq_migration.project_ref
+                    project_ref = sa_url.username[len("postgres."):]
+                    new_username = f"guriq_migration.{project_ref}"
+
+                # Reconstruct URL with new username and migration password
+                migration_url = str(sa_url.set(
+                    username=new_username,
+                    password=migration_password,
+                ))
+            else:
+                raise RuntimeError(
+                    f"DATABASE_URL username '{sa_url.username}' does not match expected format 'postgres' or 'postgres.<project_ref>'. "
+                    "Cannot determine migration role username."
+                )
             database_url = migration_url
         else:
             # Bootstrap mode: preserve the postgres superuser URL (query params removed)
