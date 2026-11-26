@@ -129,20 +129,22 @@ if database_url:
                     new_username = f"guriq_migration.{project_ref}"
 
                 # Reconstruct URL with new username and migration password
-                migration_url = str(sa_url.set(
-                    username=new_username,
-                    password=migration_password,
-                ))
-            else:
-                raise RuntimeError(
-                    f"DATABASE_URL username '{sa_url.username}' does not match expected format 'postgres' or 'postgres.<project_ref>'. "
-                    "Cannot determine migration role username."
-                )
-            database_url = migration_url
-    config.set_main_option('sqlalchemy.url', database_url)
-
-# add your model's MetaData object here
-# for 'autogenerate' support
+                # Store the URL object with actual password for engine creation
+            # We'll create the engine directly in run_migrations_online to avoid password masking
+            new_sa_url = sa_url.set(
+                username=new_username,
+                password=migration_password,
+            )
+            # Store the URL object in the config for run_migrations_online to use
+            # We can't store URL object in config, so we'll reconstruct in run_migrations_online
+            # Store the password separately and reconstruct URL in run_migrations_online
+            config.set_main_option('sqlalchemy.url', url_without_query)
+            config.set_main_option('guriq_migration_username', new_username)
+            config.set_main_option('guriq_migration_password', migration_password)
+        else:
+            # Bootstrap mode: preserve the postgres superuser URL (query params removed)
+            database_url = url_without_query
+            config.set_main_option('sqlalchemy.url', database_url)
 from app.database.base import Base
 # Import all model modules to ensure they're registered with Base.metadata
 # The order matters: users must be imported first as other models have FKs to it
@@ -194,7 +196,25 @@ def run_migrations_online() -> None:
     and associate a connection with the context.
 
     """
-    section = config.get_section(config.config_ini_section, {})
+    # Reconstruct the URL with the correct migration credentials
+    # This avoids the password masking issue with str(URL) -> engine_from_config
+    base_url = config.get_main_option('sqlalchemy.url')
+
+    # Check if we have stored migration credentials
+    migration_username = config.get_main_option('guriq_migration_username')
+    migration_password = config.get_main_option('guriq_migration_password')
+
+    if migration_username and migration_password:
+        # Reconstruct URL with migration credentials
+        from sqlalchemy.engine import make_url
+        base_sa_url = make_url(base_url)
+        migration_sa_url = base_sa_url.set(
+            username=migration_username,
+            password=migration_password,
+        )
+        sqlalchemy_url = migration_sa_url
+    else:
+        sqlalchemy_url = base_url
 
     # Pass a bounded psycopg2 connect_timeout when configured. Without this,
     # a bad DSN (wrong host/port/credentials) can hang the FastAPI lifespan
@@ -205,11 +225,15 @@ def run_migrations_online() -> None:
             connect_timeout = int(connect_timeout_env)
         except ValueError:
             connect_timeout = 10
-        section["connect_args"] = {"connect_timeout": connect_timeout}
+    else:
+        connect_timeout = 10
 
-    connectable = engine_from_config(
-        section,
-        prefix="sqlalchemy.",
+    connect_args = {"connect_timeout": connect_timeout}
+
+    # Create engine directly with the URL object (not str) to preserve password
+    connectable = create_engine(
+        sqlalchemy_url,
+        connect_args={"connect_timeout": connect_timeout},
         poolclass=pool.NullPool,
     )
 
@@ -218,9 +242,8 @@ def run_migrations_online() -> None:
             connection=connection, target_metadata=target_metadata
         )
 
-        with context.begin_transaction():
-            context.run_migrations()
-
+    with context.begin_transaction():
+        context.run_migrations()
 
 if context.is_offline_mode():
     run_migrations_offline()
