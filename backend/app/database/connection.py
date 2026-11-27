@@ -268,3 +268,9 @@ engine = _make_runtime_engine(DATABASE_URL)
 
 # Migration engine: guriq_migration (used by Alembic)
 migration_engine = _make_migration_engine(DATABASE_URL)
+
+# Force connection pool validation and recycling to prevent stale connections
+# These settings help with Supabase session pooler connections
+for eng in [engine, migration_engine]:
+    eng.pool._recycle = 300  # 5 minutes
+    eng.pool._pre_ping = True
