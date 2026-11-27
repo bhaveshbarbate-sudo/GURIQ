@@ -363,15 +363,6 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"[DB-DIAG] diagnostic_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
-    # Dispose the connection pool to clear any stale connections with old credentials
-    # This ensures fresh connections are created with the correct credentials
-    try:
-        from app.database.connection import engine as runtime_engine
-        runtime_engine.dispose()
-        print("[DB-DIAG] connection_pool_disposed=True", file=sys.stderr, flush=True)
-    except Exception as e:
-        print(f"[DB-DIAG] pool_dispose_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
-
     # ---------------------------------------------------------------------
     # Lifespan startup diagnostics
     #
@@ -431,16 +422,17 @@ async def lifespan(app: FastAPI):
         _diag_logger.warning("STARTUP-DIAG failed: %s", _exc)
         print("[lifespan] STARTUP-DIAG failed: %s" % _exc, file=sys.stderr, flush=True)
 
+    # Dispose the connection pool AFTER successful startup (after alembic, before yield)
+    # This ensures fresh connections are created with the correct credentials for subsequent requests
+    try:
+        from app.database.connection import engine as runtime_engine
+        runtime_engine.dispose()
+        print("[DB-DIAG] connection_pool_disposed_before_yield=True", file=sys.stderr, flush=True)
+    except Exception as e:
+        print(f"[DB-DIAG] pool_dispose_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+
     print("[lifespan] startup complete; yielding", file=sys.stderr, flush=True)
     yield
-    print("[lifespan] shutdown begin", file=sys.stderr, flush=True)
-    # Shutdown
-    await shutdown_rate_limiter()
-    print("[lifespan] shutdown complete", file=sys.stderr, flush=True)
-    print("[lifespan] shutdown begin", file=sys.stderr, flush=True)
-    # Shutdown
-    await shutdown_rate_limiter()
-    print("[lifespan] shutdown complete", file=sys.stderr, flush=True)
 
 
 app = FastAPI(lifespan=lifespan)
