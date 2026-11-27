@@ -431,7 +431,17 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"[DB-DIAG] pool_dispose_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
-    print("[lifespan] startup complete; yielding", file=sys.stderr, flush=True)
+    print("[lifespan] startup complete; disposing connection pool before yielding", file=sys.stderr, flush=True)
+
+    # Dispose the connection pool BEFORE yielding to ensure fresh connections for API requests
+    # This clears any stale connections with old credentials from the pool
+    try:
+        from app.database.connection import engine as runtime_engine
+        runtime_engine.dispose()
+        print("[DB-DIAG] connection_pool_disposed_before_yield=True", file=sys.stderr, flush=True)
+    except Exception as e:
+        print(f"[DB-DIAG] pool_dispose_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+
     yield
 
 
