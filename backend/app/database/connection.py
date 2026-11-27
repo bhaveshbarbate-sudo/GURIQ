@@ -272,5 +272,5 @@ migration_engine = _make_migration_engine(DATABASE_URL)
 # Force connection pool validation and recycling to prevent stale connections
 # These settings help with Supabase session pooler connections
 for eng in [engine, migration_engine]:
-    eng.pool._recycle = 300  # 5 minutes
+    eng.pool._recycle = 60  # 1 minute - aggressive recycling for Supabase pooler
     eng.pool._pre_ping = True
