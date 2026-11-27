@@ -363,6 +363,15 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"[DB-DIAG] diagnostic_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
 
+    # Dispose the connection pool to clear any stale connections with old credentials
+    # This ensures fresh connections are created with the correct credentials
+    try:
+        from app.database.connection import engine as runtime_engine
+        runtime_engine.dispose()
+        print("[DB-DIAG] connection_pool_disposed=True", file=sys.stderr, flush=True)
+    except Exception as e:
+        print(f"[DB-DIAG] pool_dispose_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+
     # ---------------------------------------------------------------------
     # Lifespan startup diagnostics
     #
