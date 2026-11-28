@@ -211,6 +211,7 @@ def chat(user: User, message: str, conversation_id: Optional[str] = None) -> Cha
                     feature=feature,
                     user_id=user.id,
                 )
+                logger.info(f"AI service: provider_complete succeeded, feature={feature}, provider={result.provider}")
             except Exception as exc:
                 logger.error(f"AI service provider_complete failed: {exc}")
                 logger.error(traceback.format_exc())
@@ -257,6 +258,7 @@ def chat(user: User, message: str, conversation_id: Optional[str] = None) -> Cha
         try:
             append_message(db, user, conversation.id, "user", message)
             append_message(db, user, conversation.id, "assistant", reply_text)
+            logger.info(f"AI service: messages persisted successfully for conversation {conversation.id}")
         except Exception:
             # Database write failures should not break the response.
             logger.warning("Failed to persist AI conversation to database.")
