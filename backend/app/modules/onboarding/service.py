@@ -36,7 +36,7 @@ from typing import Optional
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.database.session import SessionLocal
+from app.database.session import SessionLocal, get_service_session
 from app.modules.ai.memory import memory as ai_memory
 from app.modules.ai.persistence import create_conversation
 from app.modules.onboarding.models import (
@@ -83,8 +83,8 @@ def _get_session(user: Optional[User] = None):
     If user is provided, sets RLS context for that user.
     Returns a context manager that yields the session.
     """
-    from app.database.session import get_user_scoped_session
-    return get_user_scoped_session(user.id if user else None)
+    from app.database.session import get_service_session
+    return get_service_session()
 
 
 def _create_onboarding_conversation(session: Session, user: User) -> str:
