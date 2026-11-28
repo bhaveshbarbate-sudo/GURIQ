@@ -24,7 +24,7 @@ from typing import Optional
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from app.database.session import SessionLocal
+from app.database.session import SessionLocal, get_service_session
 from app.modules.users.models import Profile, User
 
 
@@ -32,10 +32,7 @@ from app.modules.users.models import Profile, User
 # Internal helpers
 # ---------------------------------------------------------------------------
 
-def _get_session() -> Session:
-    """Return a new database session from the existing SessionLocal factory."""
-    return SessionLocal()
-
+from app.database.context import set_user_context
 
 # ---------------------------------------------------------------------------
 # Profile lookup
@@ -58,15 +55,15 @@ def get_profile_for_user(user: User) -> Optional[Profile]:
     if user is None:
         raise ValueError("User must not be None.")
 
-    session: Session = _get_session()
-    try:
+    with get_service_session() as session:
+        # Set RLS context for this user
+        from app.database.context import set_user_context
+        set_user_context(session, user.id)
         return (
             session.query(Profile)
             .filter(Profile.user_id == user.id)
             .first()
         )
-    finally:
-        session.close()
 
 
 # ---------------------------------------------------------------------------
@@ -129,8 +126,10 @@ def upsert_profile_for_user(
     if user is None:
         raise ValueError("User must not be None.")
 
-    session: Session = _get_session()
-    try:
+    with get_service_session() as session:
+        # Set RLS context for this user
+        from app.database.context import set_user_context
+        set_user_context(session, user.id)
         profile = (
             session.query(Profile)
             .filter(Profile.user_id == user.id)
@@ -167,14 +166,3 @@ def upsert_profile_for_user(
 
         session.refresh(profile)
         return profile
-    except RuntimeError:
-        raise
-    except SQLAlchemyError:
-        # Defensive: any unexpected SQLAlchemy error is wrapped.
-        try:
-            session.rollback()
-        except Exception:
-            pass
-        raise RuntimeError("Failed to persist profile.")
-    finally:
-        session.close()
