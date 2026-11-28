@@ -1,9 +1,13 @@
 from sqlalchemy.orm import Session, sessionmaker
 from contextlib import contextmanager
 from typing import Optional
-from .connection import engine
+from .connection import engine, migration_engine
 
+# guriq_app (NOBYPASSRLS) — used for user-scoped operations
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# guriq_migration (service-bypass enabled) — used for unauthenticated service operations
+migration_SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=migration_engine)
 
 
 @contextmanager
@@ -32,4 +36,26 @@ def get_user_scoped_session(user_id: Optional[int] = None):
     finally:
         from app.database.context import set_user_context
         set_user_context(session, None)
+        session.close()
+
+
+@contextmanager
+def get_service_session():
+    """Return a database session using the migration engine (guriq_migration role).
+
+    This session has service-bypass capability via can_service_bypass() = TRUE.
+    Use for unauthenticated service operations that must bypass RLS:
+    - user creation (signup)
+    - user lookup by email (login, get_current_user)
+    - token management (verification, password reset, refresh rotation)
+
+    The session is automatically closed when the context manager exits.
+
+    Yields:
+        A SQLAlchemy Session bound to migration_engine (guriq_migration role).
+    """
+    session = migration_SessionLocal()
+    try:
+        yield session
+    finally:
         session.close()

@@ -30,7 +30,7 @@ from sqlalchemy.orm import Session
 from typing import Generator
 
 from app.core.security import decode_access_token
-from app.database.session import SessionLocal
+from app.database.session import SessionLocal, get_service_session
 from app.database.context import set_user_context
 from app.modules.users.models import User
 
@@ -38,11 +38,6 @@ from app.modules.users.models import User
 # ---------------------------------------------------------------------------
 # Internal helpers
 # ---------------------------------------------------------------------------
-
-def _get_session() -> Session:
-    """Return a new database session from the existing SessionLocal factory."""
-    return SessionLocal()
-
 
 def _unauthorized() -> HTTPException:
     """
@@ -139,16 +134,9 @@ def get_current_user(
     except (TypeError, ValueError):
         raise _unauthorized()
 
-    # 5. Load the User from the database.
-    session: Session = _get_session()
-    try:
+    # 5. Load the User from the database (service session for service-bypass).
+    with get_service_session() as session:
         user = session.query(User).filter(User.id == user_id).first()
-    except Exception:
-        # Any database error is treated as an authentication failure.
-        # Do not leak DB internals.
-        raise _unauthorized()
-    finally:
-        session.close()
 
     # 6. The user must exist.
     if user is None:

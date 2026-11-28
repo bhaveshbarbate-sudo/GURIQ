@@ -54,7 +54,7 @@ from app.core.security import (
     revoke_password_reset_token,
 )
 from app.config import Settings
-from app.database.session import SessionLocal
+from app.database.session import SessionLocal, get_service_session
 
 # Module-level settings instance
 settings = Settings()
@@ -348,11 +348,8 @@ def get_user_by_email(email: str) -> Optional[User]:
     except ValueError:
         return None
 
-    session: Session = _get_session()
-    try:
+    with get_service_session() as session:
         return session.query(User).filter(User.email == normalized_email).first()
-    finally:
-        session.close()
 
 
 # ---------------------------------------------------------------------------
@@ -384,8 +381,7 @@ def create_user(email: str, password: str, full_name: Optional[str] = None) -> U
     # Password validation before any DB operations
     _validate_password_strength(password)
 
-    session: Session = _get_session()
-    try:
+    with get_service_session() as session:
         # Check if email already exists
         existing = session.query(User).filter(User.email == normalized_email).first()
         if existing is not None:
@@ -434,8 +430,6 @@ def create_user(email: str, password: str, full_name: Optional[str] = None) -> U
             session.commit()
         session.refresh(user)
         return user
-    finally:
-        session.close()
 
 
 # ---------------------------------------------------------------------------
@@ -517,9 +511,7 @@ def request_email_verification(email: str, user_agent: Optional[str] = None, cli
     if user is None:
         raise VerificationError("User not found.")
 
-    # Revoke any existing verification tokens for this user
-    session: Session = SessionLocal()
-    try:
+    with get_service_session() as session:
         now = datetime.utcnow()
         stmt = (
             update(VerificationToken)
@@ -531,21 +523,13 @@ def request_email_verification(email: str, user_agent: Optional[str] = None, cli
         )
         session.execute(stmt)
         session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
 
-    # Generate new verification token
-    raw_token = generate_verification_token()
-    token_hash = hash_verification_token(raw_token)
-    family_id = secrets.token_urlsafe(32)
-    now = datetime.utcnow()
-    expires_at = now + timedelta(seconds=60)  # 60 second expiry
+        # Generate new verification token
+        raw_token = generate_verification_token()
+        token_hash = hash_verification_token(raw_token)
+        family_id = secrets.token_urlsafe(32)
+        expires_at = now + timedelta(seconds=60)  # 60 second expiry
 
-    session = SessionLocal()
-    try:
         db_token = VerificationToken(
             user_id=user.id,
             token_hash=token_hash,
@@ -557,11 +541,6 @@ def request_email_verification(email: str, user_agent: Optional[str] = None, cli
         )
         session.add(db_token)
         session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
 
     return raw_token
 
@@ -585,8 +564,7 @@ def verify_email_token(raw_token: str) -> bool:
     token_hash = hash_verification_token(raw_token)
     now = datetime.utcnow()
 
-    session: Session = SessionLocal()
-    try:
+    with get_service_session() as session:
         stmt = select(VerificationToken).where(VerificationToken.token_hash == token_hash)
         stored = session.execute(stmt).scalar_one_or_none()
 
@@ -607,11 +585,6 @@ def verify_email_token(raw_token: str) -> bool:
         stored.revoked_at = now
         session.commit()
         return True
-    except Exception:
-        session.rollback()
-        return False
-    finally:
-        session.close()
 
 
 # ---------------------------------------------------------------------------
@@ -651,9 +624,7 @@ def request_password_reset(email: str, user_agent: Optional[str] = None, client_
         dummy_token = generate_password_reset_token()
         return dummy_token
 
-    # Revoke any existing password reset tokens for this user (invalidate previous)
-    session: Session = SessionLocal()
-    try:
+    with get_service_session() as session:
         now = datetime.utcnow()
         stmt = (
             update(PasswordResetToken)
@@ -665,21 +636,13 @@ def request_password_reset(email: str, user_agent: Optional[str] = None, client_
         )
         session.execute(stmt)
         session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
 
-    # Generate new password reset token
-    raw_token = generate_password_reset_token()
-    token_hash = hash_password_reset_token(raw_token)
-    family_id = secrets.token_urlsafe(32)
-    now = datetime.utcnow()
-    expires_at = now + timedelta(seconds=60)  # 60 second expiry as requested
+        # Generate new password reset token
+        raw_token = generate_password_reset_token()
+        token_hash = hash_password_reset_token(raw_token)
+        family_id = secrets.token_urlsafe(32)
+        expires_at = now + timedelta(seconds=60)  # 60 second expiry as requested
 
-    session = SessionLocal()
-    try:
         db_token = PasswordResetToken(
             user_id=user.id,
             token_hash=token_hash,
@@ -691,11 +654,6 @@ def request_password_reset(email: str, user_agent: Optional[str] = None, client_
         )
         session.add(db_token)
         session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
 
     return raw_token
 
@@ -719,8 +677,7 @@ def verify_password_reset_token_service(raw_token: str) -> Optional[User]:
     token_hash = hash_password_reset_token(raw_token)
     now = datetime.utcnow()
 
-    session: Session = SessionLocal()
-    try:
+    with get_service_session() as session:
         stmt = select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash)
         stored = session.execute(stmt).scalar_one_or_none()
 
@@ -738,8 +695,6 @@ def verify_password_reset_token_service(raw_token: str) -> Optional[User]:
         # Get the user
         user = session.get(User, stored.user_id)
         return user
-    finally:
-        session.close()
 
 
 def confirm_password_reset(raw_token: str, new_password: str) -> bool:
@@ -767,8 +722,7 @@ def confirm_password_reset(raw_token: str, new_password: str) -> bool:
     token_hash = hash_password_reset_token(raw_token)
     now = datetime.utcnow()
 
-    session: Session = SessionLocal()
-    try:
+    with get_service_session() as session:
         stmt = select(PasswordResetToken).where(PasswordResetToken.token_hash == token_hash)
         stored = session.execute(stmt).scalar_one_or_none()
 
@@ -795,11 +749,6 @@ def confirm_password_reset(raw_token: str, new_password: str) -> bool:
         stored.revoked_at = now
         session.commit()
         return True
-    except Exception:
-        session.rollback()
-        return False
-    finally:
-        session.close()
 
 
 # ---------------------------------------------------------------------------
@@ -942,8 +891,7 @@ def create_access_token_for_user_with_refresh(
     """
     access_token, token_type = create_access_token_for_user(user)
 
-    session: Session = SessionLocal()
-    try:
+    with get_service_session() as session:
         raw_refresh_token = issue_initial_refresh_token(
             session=session,
             user=user,
@@ -951,11 +899,6 @@ def create_access_token_for_user_with_refresh(
             client_ip=client_ip,
         )
         session.commit()
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
 
     return access_token, token_type, raw_refresh_token
 
@@ -997,8 +940,7 @@ def rotate_refresh_token(
     token_hash = hash_refresh_token(raw_token)
     now = datetime.utcnow()
 
-    session: Session = SessionLocal()
-    try:
+    with get_service_session() as session:
         stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hash)
         stored = session.execute(stmt).scalar_one_or_none()
 
@@ -1047,14 +989,6 @@ def rotate_refresh_token(
         session.commit()
 
         return new_access_token, new_raw_token
-    except RefreshTokenError:
-        session.rollback()
-        raise
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
 
 
 def _revoke_family(session: Session, family_id: str) -> None:
@@ -1093,8 +1027,7 @@ def revoke_refresh_token(raw_token: str) -> bool:
         return False
 
     token_hash = hash_refresh_token(raw_token)
-    session: Session = SessionLocal()
-    try:
+    with get_service_session() as session:
         stmt = select(RefreshToken).where(RefreshToken.token_hash == token_hash)
         stored = session.execute(stmt).scalar_one_or_none()
 
@@ -1105,11 +1038,6 @@ def revoke_refresh_token(raw_token: str) -> bool:
         stored.revoked_at = now
         session.commit()
         return True
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
 
 
 def revoke_user_refresh_tokens(user_id: int, family_id: Optional[str] = None) -> int:
@@ -1125,8 +1053,7 @@ def revoke_user_refresh_tokens(user_id: int, family_id: Optional[str] = None) ->
     Returns:
         The number of tokens revoked.
     """
-    session: Session = SessionLocal()
-    try:
+    with get_service_session() as session:
         now = datetime.utcnow()
         stmt = (
             update(RefreshToken)
@@ -1141,8 +1068,3 @@ def revoke_user_refresh_tokens(user_id: int, family_id: Optional[str] = None) ->
         result = session.execute(stmt)
         session.commit()
         return result.rowcount
-    except Exception:
-        session.rollback()
-        raise
-    finally:
-        session.close()
