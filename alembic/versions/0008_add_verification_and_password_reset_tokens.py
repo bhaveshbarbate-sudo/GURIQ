@@ -12,8 +12,8 @@ import sqlalchemy as sa
 
 
 # revision identifiers, used by Alembic.
-revision: str = '0008_add_verification_and_password_reset_tokens'
-down_revision: Union[str, Sequence[str], None] = '0007_remediate_service_bypass_vulnerability'
+revision: str = '0008_auth_token_tables'
+down_revision: Union[str, Sequence[str], None] = '0007_remediate_svc_bypass'
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
