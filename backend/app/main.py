@@ -375,6 +375,15 @@ async def lifespan(app: FastAPI):
     # ---------------------------------------------------------------------
     print("[lifespan] startup begin", file=sys.stderr, flush=True)
 
+    # Dispose the connection pool BEFORE alembic upgrade to clear stale connections
+    # This ensures fresh connections with correct credentials for alembic
+    try:
+        from app.database.connection import engine as runtime_engine
+        runtime_engine.dispose()
+        print("[DB-DIAG] connection_pool_disposed_before_alembic=True", file=sys.stderr, flush=True)
+    except Exception as e:
+        print(f"[DB-DIAG] pool_dispose_failed: {type(e).__name__}: {e}", file=sys.stderr, flush=True)
+
     if not Settings().DEBUG:
         use_bootstrap = os.getenv("ALEMBIC_BOOTSTRAP") == "1"
         target = "0007_remediate_svc_bypass" if use_bootstrap else "head"
