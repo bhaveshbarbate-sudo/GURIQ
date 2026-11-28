@@ -49,6 +49,9 @@ def get_service_session():
     - user lookup by email (login, get_current_user)
     - token management (verification, password reset, refresh rotation)
 
+    The session explicitly clears RLS context (app.current_user_id = '') to
+    activate the service-bypass policy which requires empty user context.
+
     The session is automatically closed when the context manager exits.
 
     Yields:
@@ -56,6 +59,10 @@ def get_service_session():
     """
     session = migration_SessionLocal()
     try:
+        # Explicitly clear RLS context to enable service-bypass policy
+        # Service-bypass requires: app.current_user_id = '' AND can_service_bypass()
+        from app.database.context import set_user_context
+        set_user_context(session, None)
         yield session
     finally:
         session.close()
