@@ -206,12 +206,13 @@ def chat(user: User, message: str, conversation_id: Optional[str] = None) -> Cha
             feature = "nova_chat_onboarding" if (onboarding and onboarding.is_onboarding) else "nova_chat"
             import traceback
             try:
+                logger.info(f"AI service: calling provider_complete, feature={feature}, user_id={user.id}, messages_count={len(messages)}")
                 result = provider_complete(
                     messages,
                     feature=feature,
                     user_id=user.id,
                 )
-                logger.info(f"AI service: provider_complete succeeded, feature={feature}, provider={result.provider}")
+                logger.info(f"AI service: provider_complete succeeded, feature={feature}, provider={result.provider}, model={result.model}")
             except Exception as exc:
                 logger.error(f"AI service provider_complete failed: {exc}")
                 logger.error(traceback.format_exc())
@@ -220,6 +221,8 @@ def chat(user: User, message: str, conversation_id: Optional[str] = None) -> Cha
             raise AIServiceError(str(exc)) from exc
         except ValueError as exc:
             raise AIServiceError(str(exc)) from exc
+
+        logger.info(f"AI service: after provider_complete, reply length={len(result.content) if result.content else 0}")
 
         # 6.5. Onboarding signal extraction (Phase 2.2).
         # Only runs when this conversation is the authenticated user's own
