@@ -4,7 +4,7 @@ import re
 import sys
 import psycopg2
 from sqlalchemy import text
-from app.database.connection import engine
+from app.database.connection import engine, migration_engine
 
 router = APIRouter()
 
@@ -130,28 +130,27 @@ def migration_version():
     import sys
     import re
     import traceback
+    from alembic.runtime.migration import MigrationContext
+    import psycopg2
 
     try:
-        from app.database.connection import engine as migration_engine
-        from alembic.runtime.migration import MigrationContext
-        import psycopg2
-
+        # Use migration_engine (guriq_migration role) for alembic revision queries
         # Sanitized diagnostics for production debugging
-        sanitized_url = re.sub(r':([^:@/]+)@', ':***@', str(engine.url))
+        sanitized_url = re.sub(r':([^:@/]+)@', ':***@', str(migration_engine.url))
 
         print(
             f"[MIG-VERSION-DIAG] pid={os.getpid()} "
             f"instance={os.getenv('RENDER_INSTANCE_ID', 'unknown')} "
             f"deploy={os.getenv('RENDER_DEPLOY_ID', 'unknown')} "
-            f"engine_id={id(engine)} "
-            f"pool_id={id(engine.pool)} "
-            f"username={engine.url.username} "
-            f"host={engine.url.host} "
-            f"port={engine.url.port} "
-            f"database={engine.url.database} "
-            f"pw_present={engine.url.password is not None} "
-            f"pw_len={len(engine.url.password) if engine.url.password else 0} "
-            f"url={re.sub(r':([^:@/]+)@', ':***@', str(engine.url))}",
+            f"engine_id={id(migration_engine)} "
+            f"pool_id={id(migration_engine.pool)} "
+            f"username={migration_engine.url.username} "
+            f"host={migration_engine.url.host} "
+            f"port={migration_engine.url.port} "
+            f"database={migration_engine.url.database} "
+            f"pw_present={migration_engine.url.password is not None} "
+            f"pw_len={len(migration_engine.url.password) if migration_engine.url.password else 0} "
+            f"url={re.sub(r':([^:@/]+)@', ':***@', str(migration_engine.url))}",
             file=sys.stderr, flush=True,
         )
 
@@ -179,7 +178,6 @@ def migration_version():
         sqlalchemy_result = "FAILED"
         alembic_rev = None
         try:
-            from alembic.runtime.migration import MigrationContext
             with migration_engine.connect() as conn:
                 context = MigrationContext.configure(conn)
                 current_rev = context.get_current_revision()
@@ -191,21 +189,21 @@ def migration_version():
             return {"error": str(e), "alembic_revision": None}
         finally:
             # Log diagnostic results
-            sanitized_url = re.sub(r':([^:@/]+)@', ':***@', str(engine.url))
+            sanitized_url = re.sub(r':([^:@/]+)@', ':***@', str(migration_engine.url))
             print(
                 f"[MIG-VERSION-DIAG] pid={os.getpid()} "
                 f"instance={os.getenv('RENDER_INSTANCE_ID', 'unknown')} "
                 f"deploy={os.getenv('RENDER_DEPLOY_ID', 'unknown')} "
                 f"direct_psycopg2={direct_result} "
                 f"sqlalchemy={sqlalchemy_result} "
-                f"engine_id={id(engine)} "
-                f"pool_id={id(engine.pool)} "
-                f"username={engine.url.username} "
-                f"host={engine.url.host} "
-                f"port={engine.url.port} "
-                f"db={engine.url.database} "
-                f"pw_present={engine.url.password is not None} "
-                f"pw_len={len(engine.url.password) if engine.url.password else 0}",
+                f"engine_id={id(migration_engine)} "
+                f"pool_id={id(migration_engine.pool)} "
+                f"username={migration_engine.url.username} "
+                f"host={migration_engine.url.host} "
+                f"port={migration_engine.url.port} "
+                f"db={migration_engine.url.database} "
+                f"pw_present={migration_engine.url.password is not None} "
+                f"pw_len={len(migration_engine.url.password) if migration_engine.url.password else 0}",
                 file=sys.stderr, flush=True,
             )
     except Exception as e:
