@@ -20,6 +20,9 @@ public paths are:
     POST /api/v1/auth/logout
 """
 
+import sys
+import traceback
+
 from fastapi import APIRouter, HTTPException, status, Response, Request, Depends
 from fastapi.responses import JSONResponse
 
@@ -102,7 +105,7 @@ def _clear_refresh_cookie(response: Response) -> Response:
 # Endpoints
 # ---------------------------------------------------------------------------
 
-@router.post("/signup", response_model=TokenResponse, dependencies=[Depends(rate_limit_auth)])
+@router.post("/signup", response_model=TokenResponse)
 async def signup(request: SignupRequest, res: Response):
     """Create a new user account and issue tokens."""
     try:
