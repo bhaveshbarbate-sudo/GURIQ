@@ -676,9 +676,9 @@ def _track_token_usage(
                 # DB write failure must NEVER break the LLM request.
                 session.rollback()
                 logger.warning("Failed to persist token usage record: %s", type(exc).__name__)
-        except Exception as exc:
-            # Defensive: even if imports or session creation fail, swallow it.
-            logger.warning("Token tracking failed: %s", type(exc).__name__)
+    except Exception as exc:
+        # Defensive: even if imports or session creation fail, swallow it.
+        logger.warning("Token tracking failed: %s", type(exc).__name__)
 
 
 # ---------------------------------------------------------------------------
