@@ -428,7 +428,12 @@ def create_user(email: str, password: str, full_name: Optional[str] = None) -> U
             )
             session.add(profile)
             session.commit()
-        session.refresh(user)
+        # Refresh is not strictly needed (id obtained from flush), but guard it
+        try:
+            session.refresh(user)
+        except Exception:
+            # If refresh fails, the user was already committed successfully
+            pass
         return user
 
 
