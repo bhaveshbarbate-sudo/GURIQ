@@ -637,7 +637,8 @@ def _track_token_usage(
     try:
         # Lazy imports to avoid circular dependencies at module load time.
         from app.modules.ai.models import TokenUsage
-        from app.database.session import SessionLocal
+        from app.database.session import get_service_session
+        from app.database.context import set_user_context
 
         input_tokens = None
         output_tokens = None
@@ -654,30 +655,30 @@ def _track_token_usage(
         # feature is required (NOT NULL). Use "system" when not supplied.
         record_feature = feature if feature else "system"
 
-        session = SessionLocal()
-        try:
-            row = TokenUsage(
-                user_id=record_user_id,
-                feature=record_feature,
-                provider=provider,
-                model=model,
-                input_tokens=input_tokens,
-                output_tokens=output_tokens,
-                total_tokens=total_tokens,
-                request_duration_ms=duration_ms,
-                success=1 if success else 0,
-            )
-            session.add(row)
-            session.commit()
+        with get_service_session() as session:
+            # Explicitly clear RLS context to enable service-bypass policy
+            set_user_context(session, None)
+            try:
+                row = TokenUsage(
+                    user_id=record_user_id,
+                    feature=record_feature,
+                    provider=provider,
+                    model=model,
+                    input_tokens=input_tokens,
+                    output_tokens=output_tokens,
+                    total_tokens=total_tokens,
+                    request_duration_ms=duration_ms,
+                    success=1 if success else 0,
+                )
+                session.add(row)
+                session.commit()
+            except Exception as exc:
+                # DB write failure must NEVER break the LLM request.
+                session.rollback()
+                logger.warning("Failed to persist token usage record: %s", type(exc).__name__)
         except Exception as exc:
-            # DB write failure must NEVER break the LLM request.
-            session.rollback()
-            logger.warning("Failed to persist token usage record: %s", type(exc).__name__)
-        finally:
-            session.close()
-    except Exception as exc:
-        # Defensive: even if imports or session creation fail, swallow it.
-        logger.warning("Token tracking failed: %s", type(exc).__name__)
+            # Defensive: even if imports or session creation fail, swallow it.
+            logger.warning("Token tracking failed: %s", type(exc).__name__)
 
 
 # ---------------------------------------------------------------------------
