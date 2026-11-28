@@ -109,21 +109,26 @@ def _clear_refresh_cookie(response: Response) -> Response:
 async def signup(request: SignupRequest, res: Response):
     """Create a new user account and issue tokens."""
     try:
-        user = create_user(request.email, request.password)
-    except EmailAlreadyRegisteredError:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
+        try:
+            user = create_user(request.email, request.password)
+        except EmailAlreadyRegisteredError:
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Email already registered")
+        except ValueError as e:
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(e))
 
-    access_token, token_type, refresh_token = create_access_token_for_user_with_refresh(user)
-    _set_refresh_cookie(res, refresh_token)
+        access_token, token_type, refresh_token = create_access_token_for_user_with_refresh(user)
+        _set_refresh_cookie(res, refresh_token)
 
-    return TokenResponse(
-        access_token=access_token,
-        token_type=token_type,
-        user_id=user.id,
-        email=user.email,
-    )
+        return TokenResponse(
+            access_token=access_token,
+            token_type=token_type,
+            user_id=user.id,
+            email=user.email,
+        )
+    except Exception:
+        traceback.print_exc(file=sys.stderr)
+        sys.stderr.flush()
+        raise
 
 @router.post("/login", response_model=TokenResponse, dependencies=[Depends(rate_limit_auth)])
 async def login(request: LoginRequest, res: Response):
