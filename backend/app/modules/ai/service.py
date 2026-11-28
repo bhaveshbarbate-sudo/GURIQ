@@ -204,11 +204,17 @@ def chat(user: User, message: str, conversation_id: Optional[str] = None) -> Cha
             # use a distinct label so we can measure onboarding token cost
             # separately from regular Nova chat.
             feature = "nova_chat_onboarding" if (onboarding and onboarding.is_onboarding) else "nova_chat"
-            result = provider_complete(
-                messages,
-                feature=feature,
-                user_id=user.id,
-            )
+            import traceback
+            try:
+                result = provider_complete(
+                    messages,
+                    feature=feature,
+                    user_id=user.id,
+                )
+            except Exception as exc:
+                logger.error(f"AI service provider_complete failed: {exc}")
+                logger.error(traceback.format_exc())
+                raise
         except ProviderError as exc:
             raise AIServiceError(str(exc)) from exc
         except ValueError as exc:
