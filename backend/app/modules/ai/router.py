@@ -136,6 +136,13 @@ def ai_chat(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="AI service is temporarily unavailable.",
         )
+    except Exception as exc:
+        # Log full traceback for debugging
+        logger.error("AI chat unhandled error: %s", traceback.format_exc())
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Internal server error. Please try again later.",
+        )
 
     return ChatResponse(
         conversation_id=outcome.conversation_id,

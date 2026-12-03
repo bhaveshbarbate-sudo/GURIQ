@@ -72,7 +72,7 @@ from app.core.dependencies import get_db
 def get_test_client_and_user():
     """Create a test user and return authenticated TestClient."""
     # Create user
-    user = create_user("test@example.com", "password123", "Test User")
+    user = create_user("test@example.com", "TestPass123!", "Test User")
     user_id = user.id
 
     # Create access token
@@ -146,7 +146,7 @@ class TestPhase2E2EIntegration:
         self.session = SessionLocal()
 
         # Create user in this session
-        user = create_user("test@example.com", "password123", "Test User")
+        user = create_user("test@example.com", "TestPass123!", "Test User")
         self.user_id = user.id
         self.session.commit()
 

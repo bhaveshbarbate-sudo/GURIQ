@@ -27,10 +27,9 @@ def test_get_user_scoped_session_creates_session():
         mock_session = Mock()
         mock_session_local.return_value = mock_session
 
-        session = get_user_scoped_session()
-
-        assert session == mock_session
-        mock_session_local.assert_called_once()
+        with get_user_scoped_session() as session:
+            assert session == mock_session
+            mock_session_local.assert_called_once()
 
 
 def test_get_user_scoped_session_sets_context_when_user_id_provided():
@@ -44,11 +43,10 @@ def test_get_user_scoped_session_sets_context_when_user_id_provided():
 
         with patch('app.database.context.set_user_context') as mock_set_context:
             user_id = 42
-            session = get_user_scoped_session(user_id=user_id)
-
-            assert session == mock_session
-            mock_session_local.assert_called_once()
-            mock_set_context.assert_called_once_with(mock_session, user_id)
+            with get_user_scoped_session(user_id=user_id) as session:
+                assert session == mock_session
+                mock_session_local.assert_called_once()
+                mock_set_context.assert_called_once_with(mock_session, user_id)
 
 
 def test_get_user_scoped_session_does_not_set_context_when_user_id_none():
@@ -61,11 +59,10 @@ def test_get_user_scoped_session_does_not_set_context_when_user_id_none():
         mock_session_local.return_value = mock_session
 
         with patch('app.database.context.set_user_context') as mock_set_context:
-            session = get_user_scoped_session(user_id=None)
-
-            assert session == mock_session
-            mock_session_local.assert_called_once()
-            mock_set_context.assert_not_called()
+            with get_user_scoped_session(user_id=None) as session:
+                assert session == mock_session
+                mock_session_local.assert_called_once()
+                mock_set_context.assert_not_called()
 
 
 def test_get_user_scoped_session_defaults_to_none_user_id():
@@ -78,8 +75,7 @@ def test_get_user_scoped_session_defaults_to_none_user_id():
         mock_session_local.return_value = mock_session
 
         with patch('app.database.context.set_user_context') as mock_set_context:
-            session = get_user_scoped_session()
-
-            assert session == mock_session
-            mock_session_local.assert_called_once()
-            mock_set_context.assert_not_called()
+            with get_user_scoped_session() as session:
+                assert session == mock_session
+                mock_session_local.assert_called_once()
+                mock_set_context.assert_not_called()

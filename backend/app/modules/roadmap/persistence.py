@@ -265,85 +265,68 @@ def create_new_roadmap_version(
     if change_explanation is not None:
         change_exp_clean = str(change_explanation).strip() or None
 
-    session: Session = _get_session()
-    try:
-        # Look up the user's current active roadmap (if any).
-        current_active = (
-            session.query(Roadmap)
-            .filter(Roadmap.user_id == user.id, Roadmap.is_active == True)  # noqa: E712
-            .first()
-        )
-
-        # Compute the next version number.
-        next_version = _next_version_number(session, user.id)
-
-        # Deactivate the current active version (if any). This is
-        # the non-destructive versioning step: the old row is
-        # preserved with is_active=False.
-        parent_id: Optional[int] = None
-        if current_active is not None:
-            current_active.is_active = False
-            parent_id = int(current_active.id)
-
-        # Insert the new active version.
-        new_roadmap = Roadmap(
-            user_id=user.id,
-            goal=roadmap_schema.goal,
-            duration_days=roadmap_schema.duration_days,
-            summary=roadmap_schema.summary,
-            phases_data=phases_jsonb,
-            version_number=next_version,
-            is_active=True,
-            source=source,
-            parent_version_id=parent_id,
-            modification_request=mod_req_clean,
-            change_explanation=change_exp_clean,
-        )
-        session.add(new_roadmap)
-        # Flush so the new roadmap gets an id and the phase rows
-        # can reference it.
-        session.flush()
-
-        # Insert the new phase rows in order. We do NOT touch the
-        # old roadmap's phase rows — they remain attached to the
-        # old (now inactive) roadmap for history.
-        for p in roadmap_schema.phases:
-            session.add(
-                RoadmapPhase(
-                    roadmap_id=new_roadmap.id,
-                    order=int(p.order),
-                    title=str(p.title),
-                    description=str(p.description),
-                )
+    with _get_session() as session:
+        try:
+            # Look up the user's current active roadmap (if any).
+            current_active = (
+                session.query(Roadmap)
+                .filter(Roadmap.user_id == user.id, Roadmap.is_active == True)  # noqa: E712
+                .first()
             )
 
-        # Commit the whole transaction atomically.
-        try:
+            # Compute the next version number.
+            next_version = _next_version_number(session, user.id)
+
+            # Deactivate the current active version (if any). This is
+            # the non-destructive versioning step: the old row is
+            # preserved with is_active=False.
+            parent_id: Optional[int] = None
+            if current_active is not None:
+                current_active.is_active = False
+                parent_id = int(current_active.id)
+
+            # Insert the new active version.
+            new_roadmap = Roadmap(
+                user_id=user.id,
+                goal=roadmap_schema.goal,
+                duration_days=roadmap_schema.duration_days,
+                summary=roadmap_schema.summary,
+                phases_data=phases_jsonb,
+                version_number=next_version,
+                is_active=True,
+                source=source,
+                parent_version_id=parent_id,
+                modification_request=mod_req_clean,
+                change_explanation=change_exp_clean,
+            )
+            session.add(new_roadmap)
+            # Flush so the new roadmap gets an id and the phase rows
+            # can reference it.
+            session.flush()
+
+            # Insert the new phase rows in order. We do NOT touch the
+            # old roadmap's phase rows — they remain attached to the
+            # old (now inactive) roadmap for history.
+            for p in roadmap_schema.phases:
+                session.add(
+                    RoadmapPhase(
+                        roadmap_id=new_roadmap.id,
+                        order=int(p.order),
+                        title=str(p.title),
+                        description=str(p.description),
+                    )
+                )
+
+            # Commit the whole transaction atomically.
             session.commit()
+            session.refresh(new_roadmap)
+            return new_roadmap
         except SQLAlchemyError as exc:
             session.rollback()
             logger.warning("Failed to persist roadmap version.")
             raise RoadmapPersistenceError(
                 "Failed to persist roadmap."
             ) from exc
-
-        session.refresh(new_roadmap)
-        return new_roadmap
-    except RoadmapPersistenceError:
-        raise
-    except SQLAlchemyError as exc:
-        # Defensive: any unexpected SQLAlchemy error is wrapped and
-        # the transaction is rolled back.
-        try:
-            session.rollback()
-        except Exception:
-            pass
-        logger.warning("Unexpected database error while persisting roadmap.")
-        raise RoadmapPersistenceError(
-            "Failed to persist roadmap."
-        ) from exc
-    finally:
-        session.close()
 
 
 def save_roadmap_for_user(
@@ -409,20 +392,18 @@ def get_roadmap_for_user(user: User) -> Optional[Roadmap]:
     if user is None:
         raise ValueError("User must not be None.")
 
-    session: Session = _get_session()
-    try:
-        return (
-            session.query(Roadmap)
-            .filter(Roadmap.user_id == user.id, Roadmap.is_active == True)  # noqa: E712
-            .first()
-        )
-    except SQLAlchemyError as exc:
-        logger.warning("Failed to load roadmap.")
-        raise RoadmapPersistenceError(
-            "Failed to load roadmap."
-        ) from exc
-    finally:
-        session.close()
+    with _get_session() as session:
+        try:
+            return (
+                session.query(Roadmap)
+                .filter(Roadmap.user_id == user.id, Roadmap.is_active == True)  # noqa: E712
+                .first()
+            )
+        except SQLAlchemyError as exc:
+            logger.warning("Failed to load roadmap.")
+            raise RoadmapPersistenceError(
+                "Failed to load roadmap."
+            ) from exc
 
 
 def get_roadmap_by_id_for_user(user: User, roadmap_id: int) -> Optional[Roadmap]:
@@ -455,20 +436,18 @@ def get_roadmap_by_id_for_user(user: User, roadmap_id: int) -> Optional[Roadmap]
     if not isinstance(roadmap_id, int) or isinstance(roadmap_id, bool):
         raise ValueError("roadmap_id must be an int.")
 
-    session: Session = _get_session()
-    try:
-        return (
-            session.query(Roadmap)
-            .filter(Roadmap.id == roadmap_id, Roadmap.user_id == user.id)
-            .first()
-        )
-    except SQLAlchemyError as exc:
-        logger.warning("Failed to load roadmap by id.")
-        raise RoadmapPersistenceError(
-            "Failed to load roadmap."
-        ) from exc
-    finally:
-        session.close()
+    with _get_session() as session:
+        try:
+            return (
+                session.query(Roadmap)
+                .filter(Roadmap.id == roadmap_id, Roadmap.user_id == user.id)
+                .first()
+            )
+        except SQLAlchemyError as exc:
+            logger.warning("Failed to load roadmap by id.")
+            raise RoadmapPersistenceError(
+                "Failed to load roadmap."
+            ) from exc
 
 
 def get_roadmap_history_for_user(user: User) -> List[Roadmap]:
@@ -496,21 +475,19 @@ def get_roadmap_history_for_user(user: User) -> List[Roadmap]:
     if user is None:
         raise ValueError("User must not be None.")
 
-    session: Session = _get_session()
-    try:
-        return (
-            session.query(Roadmap)
-            .filter(Roadmap.user_id == user.id)
-            .order_by(Roadmap.version_number.desc())
-            .all()
-        )
-    except SQLAlchemyError as exc:
-        logger.warning("Failed to load roadmap history.")
-        raise RoadmapPersistenceError(
-            "Failed to load roadmap."
-        ) from exc
-    finally:
-        session.close()
+    with _get_session() as session:
+        try:
+            return (
+                session.query(Roadmap)
+                .filter(Roadmap.user_id == user.id)
+                .order_by(Roadmap.version_number.desc())
+                .all()
+            )
+        except SQLAlchemyError as exc:
+            logger.warning("Failed to load roadmap history.")
+            raise RoadmapPersistenceError(
+                "Failed to load roadmap."
+            ) from exc
 
 
 __all__ = [

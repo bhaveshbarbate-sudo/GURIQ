@@ -33,7 +33,7 @@ from app.core.security import create_access_token
 
 # Helper: create authenticated client
 def _create_auth_client(session: Session, email: str = "test@acceptance.test"):
-    user = create_user(email, "password123", "Acceptance Test User")
+    user = create_user(email, "TestPass123!", "Acceptance Test User")
     session.add(user)
     session.commit()
     session.refresh(user)
@@ -386,7 +386,7 @@ def test_existing_pin_tests_still_pass(db_session: Session):
     # This mirrors the existing test: exercise_version pinning at creation
     from app.modules.content.persistence import get_published_exercise
 
-    user = create_user("pin_smoke@acceptance.test", "pass", "Pin Smoke")
+    user = create_user("pin_smoke@acceptance.test", "TestPass123!", "Pin Smoke")
     db_session.add(user); db_session.commit(); db_session.refresh(user)
 
     skill_content = SkillContent(title="Pin Skill", description="Desc", prerequisites=[], concepts=[])

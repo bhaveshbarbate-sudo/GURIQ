@@ -38,7 +38,7 @@ def test_user(db_session: Session) -> User:
     unique_email = f"test_{uuid.uuid4().hex[:8]}@mission-pinning.test"
     user = User(
         email=unique_email,
-        password_hash=get_password_hash("testpass"),
+        password_hash=get_password_hash("TestPass123!"),
     )
     db_session.add(user)
     db_session.commit()
