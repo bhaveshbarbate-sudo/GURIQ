@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,7 +60,7 @@ export function NovaSidebar({
     <div className="flex flex-col h-full border-r border-slate-200 bg-white">
       {/* Header */}
       <div className="flex items-center justify-between p-4 border-b border-slate-200">
-        <h2 className="text-lg font-semibold text-slate-900">Conversations</h2>
+        <h2 className="text-lg font-semibold text-deep-forest">Conversations</h2>
         <Button
           variant="ghost"
           size="sm"
@@ -68,7 +68,7 @@ export function NovaSidebar({
           className="h-8 w-8 p-0"
           aria-label="New conversation"
         >
-          <Plus size={18} />
+          <Plus size={18} className="text-emerald-700" />
         </Button>
       </div>
 
@@ -94,7 +94,7 @@ export function NovaSidebar({
                   onClick={() => onSelectConversation(conversation.id)}
                   className={cn(
                     "w-full text-left px-3 py-2.5 rounded-xl transition-colors",
-                    "hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-guriq/20",
+                    "hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-primary/20",
                     activeConversationId === conversation.id
                       ? "bg-mist text-deep-forest"
                       : "text-slate-700 hover:text-deep-forest"

@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { cn } from "@/lib/utils";
 
@@ -8,8 +8,8 @@ interface PhaseBadgeProps {
 }
 
 const variantClasses = {
-  completed: "bg-success/10 text-success border-success/20",
-  in_progress: "bg-guriq/10 text-guriq border-guriq/20",
+  completed: "bg-emerald-100 text-emerald-800 border-emerald-200",
+  in_progress: "bg-emerald-100 text-emerald-800 border-emerald-200",
   not_started: "bg-slate-100 text-slate-600 border-slate-200",
 }
 

@@ -1,5 +1,7 @@
 import { PublicNav } from "@/components/landing/public-nav";
 import { Hero } from "@/components/landing/hero";
+import { ChallengeSection } from "@/components/landing/challenge-section";
+import { SolutionSection } from "@/components/landing/solution-section";
 import { ProductSection } from "@/components/landing/product-section";
 import { HowItWorks } from "@/components/landing/how-it-works";
 import { NovaSection } from "@/components/landing/nova-section";
@@ -12,9 +14,11 @@ export default function LandingPage() {
       <PublicNav />
       <main>
         <Hero />
-        <ProductSection />
+        <ChallengeSection />
+        <SolutionSection />
         <HowItWorks />
         <NovaSection />
+        <ProductSection />
         <FinalCta />
       </main>
       <SiteFooter />

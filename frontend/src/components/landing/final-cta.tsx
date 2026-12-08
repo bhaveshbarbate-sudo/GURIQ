@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
@@ -11,43 +11,44 @@ export function FinalCta() {
   const authenticated = status === "authenticated";
 
   return (
-    <section className="px-4 pb-24 pt-8 sm:px-6">
-      <Reveal className="mx-auto max-w-4xl">
-        <div className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-guriq via-guriq-hover to-guriq-active px-6 py-16 text-center shadow-[0_32px_80px_rgba(8,122,99,0.35)] sm:px-12">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-0 bg-[radial-gradient(30rem_16rem_at_50%_-20%,rgba(255,255,255,0.22),transparent)]"
-          />
-          <div className="relative">
-            <h2 className="text-balance font-display text-3xl font-bold tracking-tight text-white sm:text-4xl">
-              Ready to find your way?
-            </h2>
-            <p className="mx-auto mt-4 max-w-xl text-balance text-base leading-relaxed text-emerald-50">
-              Start with a short conversation. Nova will help you turn what you want into a path
-              you can actually walk — one mission at a time.
-            </p>
-            <div className="mt-8 flex flex-col items-center justify-center gap-3 sm:flex-row">
-              <Link href={authenticated ? "/dashboard" : "/signup"}>
-                <Button
-                  size="lg"
-                  className="bg-white text-guriq shadow-lg hover:bg-guriq/5 focus:ring-white/40"
-                  rightIcon={<ArrowRight size={17} />}
-                >
-                  {authenticated ? "Open Dashboard" : "Start Your Journey"}
-                </Button>
-              </Link>
-            </div>
-            {!authenticated && (
-              <p className="mt-5 text-sm text-emerald-100/90">
-                Already have an account?{" "}
-                <Link href="/login" className="font-semibold text-white underline-offset-2 hover:underline">
-                  Log in
-                </Link>
-              </p>
-            )}
-          </div>
-        </div>
-      </Reveal>
+    <section className="relative overflow-hidden">
+      <div
+        className="relative min-h-[420px] w-full"
+        style={{
+          backgroundImage: "url(/assets/landing/cta.png)",
+          backgroundSize: "cover",
+          backgroundPosition: "center",
+        }}
+      >
+        <div
+          className="absolute inset-0"
+          style={{
+            background:
+              "linear-gradient(180deg, rgba(20,33,26,0.55) 0%, rgba(20,33,26,0.35) 45%, rgba(20,33,26,0.85) 100%)",
+          }}
+          aria-hidden="true"
+        />
+        <Reveal className="relative flex min-h-[420px] flex-col items-center justify-center px-4 py-20 text-center">
+          <h2 className="max-w-2xl text-balance font-display text-4xl font-bold tracking-tight text-white sm:text-5xl">
+            Your journey starts here.
+          </h2>
+          <p className="mx-auto mt-4 max-w-xl text-balance text-base leading-relaxed text-white/80 sm:text-lg">
+            Build skills. Chase your goals. Become the best version of yourself.
+          </p>
+          <Link
+            href={authenticated ? "/dashboard" : "/signup"}
+            className="mt-8 inline-flex"
+          >
+            <Button
+              size="lg"
+              className="bg-emerald text-white shadow-lg shadow-emerald/30 hover:bg-emerald-hover"
+              rightIcon={<ArrowRight size={17} />}
+            >
+              {authenticated ? "Open Dashboard" : "Get Started Free"}
+            </Button>
+          </Link>
+        </Reveal>
+      </div>
     </section>
   );
 }

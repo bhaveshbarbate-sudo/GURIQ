@@ -21,7 +21,7 @@ os.environ["AUTH_COOKIE_SECURE"] = "false"  # TestClient is HTTP
 os.environ["AUTH_COOKIE_SAMESITE"] = "lax"
 os.environ["SECRET_KEY"] = "test-secret-key-for-testing-purposes-only"
 os.environ["GURIQ_APP_PASSWORD"] = "test-password"
-os.environ["GURIQ_MIGRATION_PASSWORD"] = "test-migration-password"
+os.environ["GURIQ_MIGRATION_PASSWORD"] = "test"
 
 # Ensure the backend/ directory is on sys.path so `from app...` works
 backend_path = str(Path(__file__).parent.parent)

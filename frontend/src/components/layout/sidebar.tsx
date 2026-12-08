@@ -4,150 +4,93 @@ import { GuriqLogo } from "@/components/brand";
 import { useAuth } from "@/lib/auth";
 import { getInitials } from "@/lib/utils";
 import {
-  Award,
   BarChart3,
   BookOpen,
   Compass,
+  HelpCircle,
   LayoutDashboard,
   ListTodo,
   LogOut,
-  MessageCircle,
-  User,
+  Sparkles,
+  Settings,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { cn } from "@/lib/utils";
 
-const navGroups = [
-  {
-    label: "Grow",
-    items: [
-      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-      { href: "/roadmap", label: "Roadmap", icon: Compass },
-      { href: "/missions", label: "Today's Missions", icon: ListTodo },
-    ],
-  },
-  {
-    label: "Learn",
-    items: [
-      { href: "/content/skills", label: "Content", icon: BookOpen },
-    ],
-  },
-  {
-    label: "Understand",
-    items: [
-      { href: "/progress", label: "Progress", icon: BarChart3 },
-      { href: "/nova", label: "Nova", icon: MessageCircle },
-      { href: "/achievements", label: "Achievements", icon: Award },
-    ],
-  },
-  {
-    label: "You",
-    items: [
-      { href: "/profile", label: "Profile", icon: User },
-    ],
-  },
+const navItems = [
+  { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { href: "/roadmap", label: "My Roadmap", icon: Compass },
+  { href: "/missions", label: "Missions", icon: ListTodo },
+  { href: "/content/skills", label: "Library", icon: BookOpen },
+  { href: "/nova", label: "Nova", icon: Sparkles },
+  { href: "/progress", label: "Progress", icon: BarChart3 },
 ];
 
 export function Sidebar() {
   const pathname = usePathname();
   const { user, logout } = useAuth();
 
+  const isActive = (href: string) =>
+    pathname === href || pathname.startsWith(`${href}/`);
+
   return (
     <aside
-      className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-72 lg:h-full lg:flex-col lg:border-r lg:border-slate-100/60 lg:bg-white"
+      className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:w-[250px] lg:h-full lg:flex-col bg-deep-forest border-r border-black/20"
+      aria-label="Main navigation"
     >
       {/* Brand */}
-      <div className="flex h-16 items-center border-b border-slate-100/30 px-6">
-        <Link href="/dashboard" aria-label="GURIQ home">
-          <GuriqLogo className="h-9 w-9" />
+      <div className="flex items-center px-5 pb-4 pt-5 border-b border-white/10">
+        <Link href="/dashboard" aria-label="GURIQ home" className="block">
+          <GuriqLogo onDark showTagline className="flex-col gap-1" />
         </Link>
       </div>
 
-      {/* Navigation groups */}
-      <nav className="flex-1 space-y-1 px-4 py-6">
-        {navGroups.map((group) => {
-          const isGroupActive = group.items.some(
-            (item) =>
-              pathname === item.href || pathname.startsWith(`${item.href}/`)
-          );
-
+      {/* Navigation rail */}
+      <nav className="flex-1 space-y-0.5 px-3 py-4 overflow-y-auto">
+        {navItems.map((item) => {
+          const active = isActive(item.href);
           return (
-            <div
-              key={group.label}
-              className={`relative flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium transition-all duration-150 ${
-                isGroupActive
-                  ? "text-guriq"
-                  : "text-slate-500 hover:bg-slate-100 hover:text-slate-700"
-              }`}
+            <Link
+              key={item.href}
+              href={item.href}
+              aria-current={active ? "page" : undefined}
+              className={cn(
+                "group relative flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-all duration-150",
+                active
+                  ? "bg-white/10 text-white"
+                  : "text-white/60 hover:bg-white/5 hover:text-white"
+              )}
             >
-              <span
-                className={`absolute left-0 top-1/2 h-4 w-0.5 rounded-full transition-all duration-200 ${
-                  isGroupActive ? "bg-guriq" : "bg-transparent"
-                }`}
+              {active && (
+                <span className="absolute left-0 top-1/2 -translate-y-1/2 h-6 w-0.5 rounded-r bg-emerald" aria-hidden="true" />
+              )}
+              <item.icon
+                size={18}
+                className={cn(
+                  "flex-shrink-0",
+                  active ? "text-emerald-400" : "text-white/60 group-hover:text-white"
+                )}
                 aria-hidden="true"
               />
-              <span className="pl-1">{group.label}</span>
-            </div>
+              {item.label}
+            </Link>
           );
         })}
       </nav>
 
-      {/* Navigation items within groups */}
-      <nav className="space-y-1 px-4">
-        {navGroups.flatMap((group) =>
-          group.items.map((item) => {
-            const isActive =
-              pathname === item.href || pathname.startsWith(`${item.href}/`);
-
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={isActive ? "page" : undefined}
-                className={`group relative flex items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium transition-all duration-150 ${
-                  isActive
-                    ? "text-guriq after:absolute after:left-0 after:h-full after:w-0.5 after:bg-guriq after:transition-all after:duration-200"
-                    : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"
-                }`}
-              >
-                <item.icon
-                  size={18}
-                  className={
-                    isActive
-                      ? "text-guriq"
-                      : "text-slate-400 group-hover:text-slate-500"
-                  }
-                />
-                {item.label}
-              </Link>
-            );
-          })
-        )}
-      </nav>
-
-      {/* User info and logout */}
-      <div className="border-t border-slate-100/30 p-4">
-        <div className="mb-3 flex items-center gap-3 rounded-xl bg-slate-50/70 p-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-guriq/20 to-cyan-100 text-sm font-bold text-guriq">
-            {getInitials(user?.email)}
-          </div>
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-slate-900">
-              {user?.email?.split("@")[0] || "Explorer"}
-            </p>
-            <p className="truncate text-xs text-slate-500">
-              {user?.email ?? "Guest"}
-            </p>
-          </div>
-        </div>
-
+      {/* User + logout */}
+      <div className="px-4 pb-4 border-t border-white/10">
         <button
           type="button"
           onClick={logout}
-          className="flex w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-slate-600 transition-colors hover:bg-rose-50 hover:text-rose-700"
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-white/60 transition-colors hover:bg-white/5 hover:text-white"
         >
-          <LogOut size={18} />
-          Log out
+          <div className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white text-xs font-bold">
+            {getInitials(user?.email)}
+          </div>
+          <span className="flex-1 truncate text-left">{user?.email?.split("@")[0] || "Explorer"}</span>
+          <LogOut size={16} className="text-white/60" aria-hidden="true" />
         </button>
       </div>
     </aside>

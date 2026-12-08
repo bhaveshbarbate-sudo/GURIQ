@@ -9,7 +9,11 @@
     "typecheck": "tsc --noEmit",
     "type-check": "tsc --noEmit",
     "test": "playwright test",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:visual": "playwright test tests/visual --project=visual-chromium",
+    "test:visual:mobile": "playwright test tests/visual --project=visual-mobile",
+    "test:visual:update": "playwright test tests/visual --project=visual-chromium --update-snapshots",
+    "visual:compare": "node tests/visual/utils/compare-cli.js"
   },
   "dependencies": {
     "@types/dompurify": "^3.0.5",
@@ -23,17 +27,27 @@
     "next": "16.2.6",
     "react": "19.2.6",
     "react-dom": "19.2.6",
+    "sharp": "^0.35.6",
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {
-    "@playwright/test": "^1.62.1",
+    "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "4.1.17",
     "@types/node": "22.19.15",
+    "@types/pngjs": "^6.0.5",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
     "eslint": "9.39.4",
     "eslint-config-next": "16.2.6",
+    "looks-same": "^10.0.1",
+    "pdf-lib": "^1.17.1",
+    "pdf-parse": "^2.4.5",
+    "pdf2pic": "^3.2.0",
+    "pixelmatch": "^8.0.0",
+    "playwright": "^1.65.2",
+    "pngjs": "^7.0.0",
     "postcss": "8.5.8",
+    "puppeteer": "^26.0.0",
     "tailwindcss": "4.1.17",
     "typescript": "5.9.3"
   },

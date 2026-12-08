@@ -1,80 +1,90 @@
-"use client";
+﻿"use client";
 
-import { Compass, ListChecks, PenLine, Route, TrendingUp } from "lucide-react";
+import { Compass, Map, Target, TrendingUp, ArrowRight } from "lucide-react";
 import { Reveal } from "./reveal";
 
 const steps = [
   {
-    number: "01",
-    title: "Discover",
-    description: "Understand your goals and where you are starting from.",
+    n: "1",
     icon: Compass,
-    tint: "bg-guriq/10 text-guriq",
+    title: "Discover",
+    desc: "Understand your current situation.",
   },
   {
-    number: "02",
+    n: "2",
+    icon: Map,
     title: "Plan",
-    description: "Nova creates a personalized roadmap built around you.",
-    icon: Route,
-    tint: "bg-guriq/10 text-guriq",
+    desc: "Get a personalized roadmap.",
   },
   {
-    number: "03",
+    n: "3",
+    icon: Target,
     title: "Act",
-    description: "Turn the roadmap into small, daily missions.",
-    icon: ListChecks,
-    tint: "bg-guriq/10 text-guriq",
+    desc: "Complete missions and learn.",
   },
   {
-    number: "04",
-    title: "Reflect",
-    description: "Learn from what you actually did, not what you planned.",
-    icon: PenLine,
-    tint: "bg-warning/10 text-warning",
-  },
-  {
-    number: "05",
-    title: "Grow",
-    description: "Track your progress and keep improving week after week.",
+    n: "4",
     icon: TrendingUp,
-    tint: "bg-guriq/10 text-guriq",
+    title: "Grow",
+    desc: "Track progress and reach your goals.",
   },
 ];
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="scroll-mt-24 px-4 py-20 sm:px-6 lg:py-28">
-      <div className="mx-auto max-w-6xl">
+    <section id="how-it-works" className="relative px-4 py-16 sm:px-6 lg:py-24">
+      {/* Full how-it-works illustration from reference */}
+      <div className="absolute inset-0">
+        <img
+          src="/assets/landing/how-it-works.png"
+          alt="How it works section illustration"
+          className="w-full h-full object-cover"
+        />
+      </div>
+
+      {/* Overlay gradient */}
+      <div
+        className="absolute inset-0"
+        style={{
+          background:
+            "linear-gradient(180deg, rgba(255,255,255,0.95) 0%, rgba(255,255,255,0.8) 50%, rgba(255,255,255,0.95) 100%)",
+        }}
+        aria-hidden="true"
+      />
+
+      {/* Content */}
+      <div className="relative mx-auto max-w-5xl px-4 sm:px-6 lg:px-8">
         <Reveal className="mx-auto max-w-2xl text-center">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-700">
-            How GURIQ works
+          <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-700">
+            How It Works
           </p>
-          <h2 className="mt-3 text-balance text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            A simple loop, repeated with discipline.
+          <h2 className="mt-3 text-balance font-display text-3xl font-bold tracking-tight text-deep-forest sm:text-4xl">
+            A simple cycle. A powerful journey.
           </h2>
-          <p className="mt-4 text-base leading-relaxed text-slate-600">
-            Growth is not one big leap. It is a steady rhythm of clarity, action, and honest
-            reflection — every day.
-          </p>
         </Reveal>
 
-        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-5 lg:gap-3">
-          {steps.map((step, index) => (
-            <Reveal key={step.title} delay={index * 0.08}>
-              <article className="glass group h-full rounded-2xl p-5 transition-transform duration-300 hover:-translate-y-1">
-                <div className="flex items-center justify-between">
-                  <span
-                    className={`flex h-10 w-10 items-center justify-center rounded-xl ${step.tint}`}
-                  >
-                    <step.icon size={19} strokeWidth={2} />
-                  </span>
-                  <span className="font-display text-xs font-bold text-slate-300">{step.number}</span>
-                </div>
-                <h3 className="mt-4 font-display text-base font-semibold text-slate-900">
-                  {step.title}
+        <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4 lg:gap-3">
+          {steps.map((s, i) => (
+            <Reveal key={s.title} delay={i * 0.07}>
+              <div className="relative flex flex-col items-center rounded-2xl border border-slate-200/70 bg-white p-5 text-center shadow-sm">
+                <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-emerald/10 text-emerald-700">
+                  <s.icon size={22} strokeWidth={2} />
+                </span>
+                <span className="mt-3 text-xs font-bold tracking-widest text-slate-400">
+                  {s.n}
+                </span>
+                <h3 className="mt-1 font-display text-base font-semibold text-deep-forest">
+                  {s.title}
                 </h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">{step.description}</p>
-              </article>
+                <p className="mt-1 text-xs leading-relaxed text-slate-500">{s.desc}</p>
+                {i < steps.length - 1 && (
+                  <ArrowRight
+                    size={16}
+                    className="absolute -right-3 top-1/2 hidden -translate-y-1/2 text-slate-300 lg:block"
+                    aria-hidden="true"
+                  />
+                )}
+              </div>
             </Reveal>
           ))}
         </div>

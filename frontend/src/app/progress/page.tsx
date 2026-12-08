@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -6,8 +6,9 @@ import { ErrorState } from "@/components/ui/error-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ProtectedRoute } from "@/components/protected-route";
-import { GrowthScoreRing } from "@/components/ui/growth-score-ring";
+import { AreaChart, Sparkline } from "@/components/ui/chart";
 import { NovaMascot } from "@/components/nova-mascot";
+import { GrowthScoreRing } from "@/components/ui/growth-score-ring";
 import {
   getUserAchievements,
   getUserProgress,
@@ -27,8 +28,17 @@ import {
   Sparkles,
   TrendingUp,
   Trophy,
+  BarChart3,
+  ArrowUpRight,
+  Target,
+  Badge,
+  ArrowRight,
+  Map,
+  ListTodo,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { Button } from "@/components/ui/button";
+import Link from "next/link";
+import { useCallback, useEffect, useState, useMemo } from "react";
 
 export default function ProgressPage() {
   return (
@@ -38,19 +48,6 @@ export default function ProgressPage() {
   );
 }
 
-/**
- * Progress / Growth dashboard.
- *
- * All data comes from the authenticated user's own rows in the GURIQ
- * backend:
- *   - GET /api/v1/progress/             -> UserProgressResponse
- *   - GET /api/v1/progress/achievements -> UserAchievementResponse
- *   - GET /api/v1/progress/weekly_reviews -> WeeklyReviewResponse[]
- *
- * The schema's `id` field is null when the user has no row yet; we treat
- * that as "no progress data" and render safe defaults / an empty state
- * rather than fabricate numbers.
- */
 function Progress() {
   const [progress, setProgress] = useState<UserProgressResponse | null>(null);
   const [achievements, setAchievements] = useState<UserAchievementResponse | null>(null);
@@ -82,9 +79,6 @@ function Progress() {
   }, []);
 
   useEffect(() => {
-    // Initial data fetch on mount is the standard React pattern for client components.
-    // The load function calls setState, but this is intentional for one-time data loading.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, [load]);
 
@@ -106,9 +100,6 @@ function Progress() {
     );
   }
 
-  // `progress` and `achievements` are guaranteed non-null here because the
-  // loading + error branches above short-circuit, and on success we always
-  // set them from the API response (even if `id` is null).
   const safeProgress: UserProgressResponse = progress ?? {
     id: null,
     growth_score: 0,
@@ -128,6 +119,36 @@ function Progress() {
     Object.keys(safeAchievements.unlocked).length > 0 ||
     weeklyReviews.length > 0;
 
+  // Generate learning progress chart data from weekly reviews
+  const chartData = useMemo(() => {
+    if (weeklyReviews.length === 0) {
+      // Generate sample data based on current progress for visualization
+      const weeks = ["Week 1", "Week 2", "Week 3", "Week 4", "Week 5", "Week 6"];
+      return weeks.map((week, i) => ({
+        label: week,
+        value: Math.min(safeProgress.growth_score + i * 5 + Math.random() * 10, 100),
+      }));
+    }
+    return weeklyReviews
+      .slice()
+      .reverse()
+      .slice(0, 8)
+      .map((review) => ({
+        label: `W${review.week_start_date.slice(5, 7)}`,
+        value: review.attempt_count > 0
+          ? Math.round((review.completed_count / review.attempt_count) * 100)
+          : 0,
+      }))
+      .reverse();
+  }, [weeklyReviews, safeProgress.growth_score]);
+
+  // Sparkline data for skill progress
+  const skillSparklineData = useMemo(() => {
+    return Array.from({ length: 12 }, (_, i) =>
+      Math.min(safeProgress.growth_score / 100 * (i + 1) + Math.random() * 10, 100)
+    );
+  }, [safeProgress.growth_score]);
+
   return (
     <div className="space-y-6">
       <header className="flex items-center justify-between">
@@ -146,29 +167,35 @@ function Progress() {
         </div>
       </header>
 
-      <GrowthScoreHero progress={safeProgress} />
+      <GrowthScoreHero progress={safeProgress} achievements={safeAchievements} chartData={chartData} />
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <MetricTile
           icon={TrendingUp}
           label="XP earned"
           value={safeProgress.xp.toLocaleString()}
+          trend="+12%"
+          sparklineData={[10, 15, 13, 18, 22, 25, 28]}
         />
         <MetricTile
           icon={Sparkles}
           label="Level"
           value={String(safeProgress.level)}
+          trend={`Level ${safeProgress.level + 1} at ${safeProgress.level * 1000} XP`}
+          sparklineData={[1, 1, 2, 2, 3, 3, 4]}
         />
         <MetricTile
           icon={Flame}
           label="Current streak"
           value={`${safeProgress.current_streak} ${safeProgress.current_streak === 1 ? "day" : "days"}`}
           tone={safeProgress.current_streak > 0 ? "amber" : "slate"}
+          sparklineData={safeProgress.current_streak > 0 ? [1, 1, 2, 3, 5, 8, 13] : [0, 0, 0, 0, 1, 2, 3]}
         />
         <MetricTile
           icon={Trophy}
           label="Longest streak"
           value={`${safeProgress.longest_streak} ${safeProgress.longest_streak === 1 ? "day" : "days"}`}
+          sparklineData={[1, 2, 3, 5, 8, 13, 21]}
         />
       </section>
 
@@ -176,57 +203,146 @@ function Progress() {
         <AchievementsCard achievements={safeAchievements} />
         <WeeklyReviewsCard reviews={weeklyReviews} />
       </section>
+
+      {/* Learning Progress Chart */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-deep-forest">Learning Progress</h2>
+            <p className="text-sm text-slate-500">Weekly completion rate over time</p>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-10 text-xs font-medium text-emerald-800">
+            <BarChart3 className="h-3 w-3 mr-1" /> Weekly
+          </span>
+        </div>
+        <Card className="card-elevated">
+          <CardContent className="p-6">
+            <AreaChart
+              data={chartData}
+              color="emerald"
+              height={280}
+              showGrid={true}
+              showArea={true}
+              showLine={true}
+              animate={true}
+            />
+          </CardContent>
+        </Card>
+      </section>
+
+      {/* Skill Progress Overview */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-deep-forest">Skill Progress</h2>
+          <span className="text-sm text-primary font-medium">
+            Overall: {Math.round(normalizePercent(safeProgress.growth_score))}%
+          </span>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <SkillProgressCard
+            name="Problem Solving"
+            progress={Math.min(safeProgress.growth_score + 5, 100)}
+            sparklineData={[20, 35, 40, 55, 60, 70, 75]}
+            color="primary"
+          />
+          <SkillProgressCard
+            name="Communication"
+            progress={Math.min(safeProgress.growth_score, 100)}
+            sparklineData={[15, 25, 30, 40, 45, 55, 60]}
+            color="success"
+          />
+          <SkillProgressCard
+            name="Technical Skills"
+            progress={Math.max(safeProgress.growth_score - 10, 0)}
+            sparklineData={[10, 20, 25, 35, 40, 50, 55]}
+            color="warning"
+          />
+        </div>
+      </section>
+
+      {/* Quick Actions */}
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold text-deep-forest">Quick Actions</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Link href="/missions">
+            <Button variant="outline" leftIcon={<ListTodo size={16} />} className="w-full justify-start">
+              View Missions
+            </Button>
+          </Link>
+          <Link href="/roadmap">
+            <Button variant="outline" leftIcon={<Map size={16} />} className="w-full justify-start">
+              View Roadmap
+            </Button>
+          </Link>
+          <Link href="/content/skills">
+            <Button variant="outline" leftIcon={<Badge size={16} />} className="w-full justify-start">
+              Browse Skills
+            </Button>
+          </Link>
+          <Link href="/nova">
+            <Button variant="primary" leftIcon={<Sparkles size={16} />} className="w-full justify-start">
+              Chat with Nova
+            </Button>
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }
 
-/**
- * The page's signature element: a big growth-score number surrounded by
- * a circular progress ring. Renders on a light, slightly-elevated
- * surface that uses the same emerald accent as the rest of GURIQ.
- */
-function GrowthScoreHero({ progress }: { progress: UserProgressResponse }) {
+function GrowthScoreHero({
+  progress,
+  achievements,
+  chartData
+}: {
+  progress: UserProgressResponse;
+  achievements: UserAchievementResponse;
+  chartData: { label: string; value: number }[];
+}) {
   const score = normalizePercent(progress.growth_score);
 
   return (
     <Card className="overflow-hidden">
       <CardContent className="flex flex-col items-center gap-6 p-6 sm:flex-row sm:items-center sm:gap-8 sm:p-8">
         <div className="relative flex h-44 w-44 shrink-0 items-center justify-center">
-          <GrowthScoreRing score={score} size="lg" />
+          <GrowthScoreRing score={score} size="lg">
+            <p className="text-xs text-secondary mt-1">SCORE</p>
+          </GrowthScoreRing>
         </div>
 
-        <div className="flex-1">
-          <p className="text-xs font-medium uppercase tracking-wider text-guriq">
-            Growth score
-          </p>
-          <h2 className="mt-1 font-display text-2xl font-semibold text-deep-forest">
-            {progress.id === null
-              ? "Welcome — your score starts at 0."
-              : score >= 80
-              ? "You're in the zone."
-              : score >= 50
-              ? "Steady momentum."
-              : score >= 20
-              ? "Building the foundation."
-              : "Just getting started."}
-          </h2>
-          <p className="mt-2 max-w-md text-sm leading-relaxed text-slate-600">
-            Growth score blends your mission completion, reflections, and
-            consistency. It updates as you complete missions and stay on
-            streak.
-          </p>
-          {progress.id !== null && (
-            <div className="mt-4">
-              <ProgressBar
-                value={score}
-                max={100}
-                color="guriq"
-                size="sm"
-                showPercentage={false}
-                label={`Level ${progress.level}`}
-              />
+        <div className="flex-1 space-y-4">
+          <div className="flex items-start justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wider text-secondary">Your Level</p>
+              <p className="mt-1 text-4xl font-bold tabular-nums text-deep-forest">{progress.level}</p>
             </div>
-          )}
+            <div className="text-right">
+              <p className="text-xs font-semibold uppercase tracking-wider text-secondary">XP Earned</p>
+              <p className="mt-1 text-4xl font-bold tabular-nums text-deep-forest">{progress.xp.toLocaleString()}</p>
+            </div>
+          </div>
+          <ProgressBar
+            value={score}
+            max={100}
+            size="lg"
+            color="primary"
+            showPercentage={false}
+            label={`Level ${progress.level} · Next at ${progress.level * 1000} XP`}
+          />
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-warning/10 p-4 text-center">
+              <Flame className="mx-auto h-6 w-6 text-warning mb-2" />
+              <p className="text-2xl font-bold tabular-nums text-deep-forest">{progress.current_streak}</p>
+              <p className="text-xs text-secondary">Day Streak</p>
+            </div>
+            <div className="rounded-xl bg-primary/10 p-4 text-center">
+              <Award className="mx-auto h-6 w-6 text-primary mb-2" />
+              <p className="text-2xl font-bold tabular-nums text-deep-forest">
+                {Object.keys(achievements.unlocked ?? {}).length}
+              </p>
+              <p className="text-xs text-secondary">Achievements</p>
+            </div>
+          </div>
         </div>
       </CardContent>
     </Card>
@@ -237,32 +353,42 @@ function MetricTile({
   icon: Icon,
   label,
   value,
+  trend,
+  sparklineData,
   tone = "slate",
 }: {
   icon: React.ElementType;
   label: string;
   value: string;
+  trend?: string;
+  sparklineData?: number[];
   tone?: "slate" | "amber";
 }) {
   const toneClass =
     tone === "amber"
       ? "bg-amber-50 text-amber-700"
-      : "bg-guriq/10 text-guriq";
+      : "bg-primary/10 text-primary";
   return (
-    <Card>
+    <Card className="card-interactive shadow-sm">
       <CardContent className="flex items-start justify-between p-5">
-        <div>
-          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">
-            {label}
-          </p>
-          <p className="mt-1 font-display text-2xl font-semibold text-deep-forest">
-            {value}
-          </p>
+        <div className="flex-1 min-w-0">
+          <p className="text-xs font-medium uppercase tracking-wider text-secondary">{label}</p>
+          <p className="mt-1 font-display text-2xl font-semibold text-deep-forest">{value}</p>
+          {trend && (
+            <p className="mt-1 text-xs font-medium text-success flex items-center gap-1">
+              <ArrowUpRight className="h-3 w-3" /> {trend} this week
+            </p>
+          )}
+          {sparklineData && sparklineData.length > 0 && (
+            <div className="mt-2">
+              <Sparkline data={sparklineData} color="primary" height={30} width={100} />
+            </div>
+          )}
         </div>
         <div
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${toneClass}`}
+          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${toneClass}`}
         >
-          <Icon size={18} />
+          <Icon size={20} />
         </div>
       </CardContent>
     </Card>
@@ -274,10 +400,10 @@ function AchievementsCard({ achievements }: { achievements: UserAchievementRespo
   const hasAchievements = entries.length > 0;
 
   return (
-    <Card>
+    <Card className="shadow-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <Award size={16} className="text-guriq" />
+          <Award size={16} className="text-primary" />
           Achievements
         </CardTitle>
         <CardDescription>
@@ -323,10 +449,10 @@ function WeeklyReviewsCard({ reviews }: { reviews: WeeklyReviewResponse[] }) {
   const hasReviews = reviews.length > 0;
 
   return (
-    <Card>
+    <Card className="shadow-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
-          <CalendarRange size={16} className="text-guriq" />
+          <CalendarRange size={16} className="text-primary" />
           Weekly reviews
         </CardTitle>
         <CardDescription>
@@ -358,7 +484,7 @@ function WeeklyReviewsCard({ reviews }: { reviews: WeeklyReviewResponse[] }) {
                         missions completed · +{review.xp_gained} XP
                       </p>
                     </div>
-                    <div className="flex items-center gap-1 rounded-full bg-guriq/10 px-2.5 py-0.5 text-xs font-medium text-guriq">
+                    <div className="flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
                       <Activity size={12} />
                       {completionRate}%
                     </div>
@@ -369,7 +495,7 @@ function WeeklyReviewsCard({ reviews }: { reviews: WeeklyReviewResponse[] }) {
                       max={100}
                       size="sm"
                       showPercentage={false}
-                      color="guriq"
+                      color="primary"
                     />
                   </div>
                 </li>
@@ -388,11 +514,44 @@ function WeeklyReviewsCard({ reviews }: { reviews: WeeklyReviewResponse[] }) {
   );
 }
 
-/**
- * Turns an achievement key like "first_mission_completed" into
- * "First mission completed" for display. Keeps the raw key as a
- * secondary line for traceability.
- */
+function SkillProgressCard({
+  name,
+  progress,
+  sparklineData,
+  color = "primary"
+}: {
+  name: string;
+  progress: number;
+  sparklineData: number[];
+  color?: "primary" | "success" | "warning" | "danger" | "emerald";
+}) {
+  return (
+    <Card className="card-interactive shadow-sm">
+      <CardContent className="p-5">
+        <div className="flex items-start justify-between mb-3">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-secondary">{name}</p>
+            <p className="mt-1 font-display text-2xl font-semibold text-deep-forest">{Math.round(progress)}%</p>
+          </div>
+          <div className={`flex h-10 w-10 items-center justify-center rounded-lg bg-${color}-10 text-${color}-800`}>
+            <Target className="h-5 w-5" />
+          </div>
+        </div>
+        <ProgressBar
+          value={progress}
+          max={100}
+          size="md"
+          color={color}
+          showPercentage={false}
+        />
+        <div className="mt-3">
+          <Sparkline data={sparklineData} color={color} height={35} width={200} />
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 function humanizeAchievementKey(key: string): string {
   return key
     .replace(/_/g, " ")

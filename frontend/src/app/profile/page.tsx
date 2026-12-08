@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Button } from "@/components/ui/button";
 import { GrowthScoreCard } from "@/components/ui/GrowthScoreCard";
@@ -127,7 +127,7 @@ function Profile() {
       <div className="qm-surface p-6">
         <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-mist text-lg font-bold text-guriq">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-mist text-lg font-bold text-primary">
               {getInitials(profile?.name || user?.email)}
             </div>
             <div>

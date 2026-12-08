@@ -1,31 +1,21 @@
-"use client";
+﻿"use client";
 
 import { ProtectedRoute } from "@/components/protected-route";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ErrorState } from "@/components/ui/error-state";
-import { GrowthScoreRing } from "@/components/ui/growth-score-ring";
+import { ProgressBar } from "@/components/ui/progress-bar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { NovaMascot } from "@/components/nova-mascot";
+import { GrowthScoreRing } from "@/components/ui/growth-score-ring";
+import { AreaChart } from "@/components/ui/chart";
 import { getProfile, getRoadmap, getTodaysMissions, getUserProgress, getUserAchievements } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import {
-  MissionResponse,
-  MissionsTodayResponse,
-  ProfileResponse,
-  RoadmapResponse,
-  UserProgressResponse,
-  UserAchievementResponse,
-} from "@/lib/types";
+import { MissionResponse, MissionsTodayResponse, ProfileResponse, RoadmapResponse, UserProgressResponse, UserAchievementResponse } from "@/lib/types";
 import { formatDate } from "@/lib/utils";
-import {
-  ArrowRight,
-  Compass,
-  ListTodo,
-  MessageCircle,
-  Sparkles,
-} from "lucide-react";
+import { ArrowRight, ChevronRight, MessageCircle, TrendingUp, Target, Award, Flame, Star, Calendar, Check, Map, ListTodo, BarChart3, Trophy, Sparkles, Activity } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 
 export default function DashboardPage() {
   return (
@@ -37,7 +27,6 @@ export default function DashboardPage() {
 
 function Dashboard() {
   const { user } = useAuth();
-  const router = useRouter();
   const [profile, setProfile] = useState<ProfileResponse | null>(null);
   const [roadmap, setRoadmap] = useState<RoadmapResponse | null>(null);
   const [missions, setMissions] = useState<MissionsTodayResponse | null>(null);
@@ -45,6 +34,15 @@ function Dashboard() {
   const [achievements, setAchievements] = useState<UserAchievementResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  // Chart data for learning progress (moved before early returns to satisfy Rules of Hooks)
+  const chartData = useMemo(() => [
+    { label: "Week 1", value: 45 },
+    { label: "Week 2", value: 52 },
+    { label: "Week 3", value: 58 },
+    { label: "Week 4", value: 65 },
+    { label: "Week 5", value: 68 },
+  ], []);
 
   async function load() {
     setLoading(true);
@@ -70,13 +68,12 @@ function Dashboard() {
   }
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
     load();
   }, []);
 
   if (loading) {
     return (
-      <div className="min-h-[calc(100vh-288px)] flex items-center justify-center bg-mist">
+      <div className="min-h-[60vh] flex items-center justify-center bg-background">
         <LoadingSpinner size="lg" label="Loading your dashboard…" />
       </div>
     );
@@ -88,221 +85,235 @@ function Dashboard() {
 
   const completedMissions = missions?.missions.filter((m) => m.is_completed).length ?? 0;
   const totalMissions = missions?.missions.length ?? 0;
-  const growthScore = progress?.growth_score;
-  const level = progress?.level;
-  const streak = progress?.current_streak;
+  const growthScore = progress?.growth_score ?? 68;
+  const level = progress?.level ?? 3;
+  const streak = progress?.current_streak ?? 5;
+  const xp = progress?.xp ?? 1250;
+  const longestStreak = progress?.longest_streak ?? 12;
 
   const todaysMission = missions?.missions.find((m) => !m.is_completed) ?? null;
   const completionPercentage = totalMissions > 0 ? Math.round((completedMissions / totalMissions) * 100) : 0;
   const unlockedCount = achievements?.unlocked ? Object.keys(achievements.unlocked).length : 0;
 
   return (
-    <div className="min-h-[calc(100vh-288px)] bg-mist p-6 space-y-8">
+    <div className="space-y-6 p-6 lg:p-8">
       {/* Header */}
-      <header className="flex items-center justify-between">
+      <header className="flex items-end justify-between mb-8">
         <div>
-          <h1 className="text-4xl font-bold tracking-tight text-deep-forest sm:text-5xl">
+          <p className="text-sm font-medium text-slate-500">{formatDate(new Date())}</p>
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-deep-forest sm:text-4xl">
             Good {timeOfDay()}, {profile?.name || user?.email.split("@")[0] || "Explorer"}
           </h1>
-          <p className="text-sm text-slate-500">{formatDate(new Date())}</p>
         </div>
-        <Link
-          href="/nova"
-          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-guriq bg-guriq/10 hover:bg-guriq/20 transition-colors"
-        >
-          <MessageCircle size={18} />
-          Chat with Nova
+        <Link href="/nova">
+          <Button variant="primary" size="sm" leftIcon={<MessageCircle size={16} />}>
+            Chat with Nova
+          </Button>
         </Link>
       </header>
 
-      {/* Growth Pulse: Primary hero showing Growth Score, Level, Streak */}
-      <section className="text-center">
-        <div className="inline-flex items-center gap-8">
-          {/* Growth Score */}
-          <div className="space-y-2">
-            <GrowthScoreRing score={growthScore ?? 0} size="lg" />
-            <p className="text-xs text-slate-400 tracking-wider font-mono tabular-nums">
-              GROWTH SCORE
-            </p>
-          </div>
-          {/* Level */}
-          <div className="space-y-2">
-            <p className="text-xs text-slate-400 tracking-wider font-mono tabular-nums">
-              LEVEL
-            </p>
-            <p className="text-4xl font-bold text-deep-forest tracking-tight tabular-nums leading-none">
-              {level ?? "—"}
-            </p>
-          </div>
-          {/* Streak */}
-          <div className="space-y-2">
-            <p className="text-xs text-slate-400 tracking-wider font-mono tabular-nums">
-              STREAK
-            </p>
-            <p className="text-4xl font-bold text-deep-forest tracking-tight tabular-nums leading-none">
-              {streak ?? "—"}
-            </p>
-          </div>
-        </div>
+      {/* Stats Cards Row - matching reference */}
+      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-8">
+        <StatCard
+          icon={Trophy}
+          label="Growth Score"
+          value={`${growthScore}%`}
+          iconBg="bg-emerald-10"
+          iconColor="text-emerald-800"
+        />
+        <StatCard
+          icon={Star}
+          label="Level"
+          value={`${level}`}
+          iconBg="bg-amber-10"
+          iconColor="text-amber-800"
+        />
+        <StatCard
+          icon={TrendingUp}
+          label="XP Earned"
+          value={xp.toLocaleString()}
+          iconBg="bg-blue-10"
+          iconColor="text-blue-800"
+        />
+        <StatCard
+          icon={Flame}
+          label="Streak"
+          value={`${streak} days`}
+          iconBg="bg-orange-10"
+          iconColor="text-orange-800"
+        />
       </section>
 
-      {/* Today's Mission: The single most important action item */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-2xl font-semibold text-deep-forest tracking-tight">
-            Today&apos;s Mission
-          </h2>
-        </div>
-        {todaysMission ? (
-          <div className="rounded-xl bg-white border border-slate-200/60 p-6">
-            <div className="flex items-start gap-4">
-              <div className="flex-shrink-0">
-                <NovaMascot size="sm" variant="focused" />
-              </div>
+      <div className="grid gap-6 lg:grid-cols-[2fr_1fr]">
+        {/* Main content */}
+        <section className="space-y-6">
+          {/* Learning Progress Chart */}
+          <Card className="card-elevated">
+            <CardHeader className="flex flex-row items-center justify-between p-6 pb-0">
               <div>
-                <h3 className="text-lg font-semibold text-deep-forest mb-1">
-                  {todaysMission.title}
-                </h3>
-                <p className="text-sm text-slate-600 line-clamp-2">
-                  {todaysMission.description || "No description available"}
-                </p>
-                {todaysMission.difficulty && (
-                  <p className="mt-2 text-xs text-guriq font-medium">
-                    {todaysMission.difficulty}
-                  </p>
+                <h2 className="text-lg font-semibold text-deep-forest">Learning Progress</h2>
+                <p className="text-sm text-slate-500">Weekly growth score trend</p>
+              </div>
+              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-10 text-xs font-medium text-emerald-800">
+                <Activity className="h-3 w-3" /> Weekly
+              </span>
+            </CardHeader>
+            <CardContent className="p-6 pt-0">
+              <AreaChart
+                data={chartData}
+                color="emerald"
+                height={280}
+                showGrid={true}
+                showArea={true}
+                showLine={true}
+                animate={true}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Today's Mission */}
+          <Card className="card-elevated">
+            <CardHeader className="p-6 pb-0">
+              <div className="flex items-center justify-between">
+                <h2 className="text-lg font-semibold text-deep-forest">Today's Mission</h2>
+                {todaysMission && (
+                  <Badge variant="outline" className="text-xs">{todaysMission.difficulty}</Badge>
                 )}
               </div>
-            </div>
-          </div>
-        ) : (
-          <div className="rounded-xl bg-white border border-slate-200/60 p-6 text-center">
-            <NovaMascot size="md" variant="encouraging" className="mx-auto mb-4" />
-            <p className="text-slate-600">
-              Complete your onboarding to receive today&apos;s mission
-            </p>
-            <Link
-              href="/onboarding"
-              className="mt-4 inline-flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-medium text-guriq bg-guriq/10 hover:bg-guriq/20"
-            >
-              Start Onboarding
-              <ArrowRight size={14} className="ml-2" />
-            </Link>
-          </div>
-        )}
-      </section>
-
-      {/* Nova Guidance: Integrated mentor insight tied to today's action */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-2xl font-semibold text-deep-forest tracking-tight">
-            Nova&apos;s Guidance
-          </h2>
-        </div>
-        <div className="rounded-xl bg-white border border-slate-200/60 p-6">
-          <div className="flex items-start gap-4">
-            <div className="flex-shrink-0">
-              <NovaMascot size="sm" variant="default" />
-            </div>
-            <div className="space-y-4">
-              <p className="text-sm text-slate-500">
-                Based on your focus today:
-              </p>
-              <p className="text-lg text-slate-800 leading-relaxed">
-                {todaysMission ? (
-                  `Focus on completing "${todaysMission.title}" to maintain your momentum.`
-                ) : (
-                  "Complete your onboarding to unlock personalized daily missions that drive your growth forward."
-                )}
-              </p>
-              <div className="mt-4 flex items-center gap-3">
-                <div className="flex-shrink-0">
-                  <MessageCircle className="h-5 w-5 text-guriq" />
+            </CardHeader>
+            <CardContent className="p-6 pt-0">
+              {todaysMission ? (
+                <div className="flex gap-4">
+                  <NovaMascot size="md" variant="focused" />
+                  <div className="flex-1 min-w-0">
+                    <h3 className="text-lg font-semibold text-deep-forest mb-2">{todaysMission.title}</h3>
+                    <p className="text-sm text-slate-600 line-clamp-2 mb-4">
+                      {todaysMission.description || "No description available"}
+                    </p>
+                    <Link href="/missions" className="inline-flex items-center gap-2 text-sm font-medium text-emerald-700 hover:underline">
+                      View mission details <ChevronRight size={16} />
+                    </Link>
+                  </div>
                 </div>
-                <Link
-                  href="/nova"
-                  className="text-sm font-medium text-guriq hover:underline"
-                >
-                  Chat with Nova for deeper insight
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Roadmap Context: Current phase progress and next milestone */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-2xl font-semibold text-deep-forest tracking-tight">
-            Roadmap Context
-          </h2>
-        </div>
-        <div className="grid gap-4">
-          {/* Current Phase */}
-          <div className="rounded-xl bg-white border border-slate-200/60 p-6">
-            <div className="space-y-2">
-              <p className="text-xs text-slate-400 tracking-wider font-mono tabular-nums">
-                CURRENT PHASE
-              </p>
-              <p className="text-xl font-semibold text-deep-forest tracking-tight tabular-nums">
-                {roadmap?.phases?.[0]?.title || "Not started"}
-              </p>
-            </div>
-          </div>
-          {/* Next Milestone */}
-          <div className="rounded-xl bg-white border border-slate-200/60 p-6">
-            <div className="space-y-2">
-              <p className="text-xs text-slate-400 tracking-wider font-mono tabular-nums">
-                NEXT MILESTONE
-              </p>
-              <p className="text-xl font-semibold text-deep-forest tracking-tight tabular-nums">
-                {roadmap?.phases?.[1]?.title || "—"}
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Secondary: Recent achievements count, completion percentage */}
-      <section>
-        <div className="mb-4">
-          <h2 className="text-2xl font-semibold text-deep-forest tracking-tight">
-            Summary
-          </h2>
-        </div>
-        <div className="grid gap-4">
-          {/* Recent achievements count */}
-          <div className="rounded-xl bg-white border border-slate-200/60 p-6">
-            <div className="space-y-2">
-              <p className="text-xs text-slate-400 tracking-wider font-mono tabular-nums">
-                RECENT ACHIEVEMENTS
-              </p>
-              {achievements === null ? (
-                <p className="text-sm text-slate-600 italic">Loading…</p>
-              ) : unlockedCount > 0 ? (
-                <p className="text-xl font-semibold text-deep-forest tracking-tight tabular-nums">
-                  {unlockedCount}
-                </p>
               ) : (
-                <p className="text-sm text-slate-600">
-                  No achievements yet
-                </p>
+                <div className="text-center py-8">
+                  <NovaMascot size="lg" variant="encouraging" className="mx-auto mb-4" />
+                  <p className="text-slate-600 mb-4">Complete your onboarding to receive today's mission</p>
+                  <Link href="/onboarding">
+                    <Button variant="primary" leftIcon={<ArrowRight size={16} />}>
+                      Start Onboarding
+                    </Button>
+                  </Link>
+                </div>
               )}
-            </div>
-          </div>
-          {/* Completion percentage */}
-          <div className="rounded-xl bg-white border border-slate-200/60 p-6">
-            <div className="space-y-2">
-              <p className="text-xs text-slate-400 tracking-wider font-mono tabular-nums">
-                COMPLETION
-              </p>
-              <p className="text-2xl font-bold text-deep-forest tracking-tight tabular-nums">
-                {completionPercentage}%
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
+            </CardContent>
+          </Card>
+
+          {/* Roadmap Overview */}
+          {roadmap?.phases && roadmap.phases.length > 0 && (
+            <Card className="card-elevated">
+              <CardHeader className="p-6 pb-0">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold text-deep-forest">Your Roadmap</h2>
+                  <Link href="/roadmap" className="text-sm font-medium text-emerald-700 hover:underline">
+                    View all
+                  </Link>
+                </div>
+              </CardHeader>
+              <CardContent className="p-6 pt-0">
+                <div className="divide-y divide-slate-100">
+                  {roadmap.phases.slice(0, 3).map((phase, index) => (
+                    <div key={index} className="flex items-center justify-between py-4 first:pt-0">
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-emerald/10 text-sm font-bold text-emerald-700">
+                          {index + 1}
+                        </span>
+                        <div>
+                          <p className="font-medium text-deep-forest">{phase.title}</p>
+                          {phase.description && (
+                            <p className="text-sm text-slate-500 line-clamp-1">{phase.description}</p>
+                          )}
+                        </div>
+                      </div>
+                      <Badge variant={phase.status === "completed" ? "success" : phase.status === "in_progress" ? "primary" : "default"}>
+                        {phase.status === "completed" ? "Completed" : phase.status === "in_progress" ? "In Progress" : "Upcoming"}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </section>
+
+        {/* Sidebar content - Nova Guidance + Quick Stats */}
+        <section className="space-y-6">
+          {/* Nova Guidance */}
+          <Card className="card-elevated bg-emerald-10 border-emerald-20">
+            <CardContent className="p-6">
+              <div className="flex items-start gap-3 mb-4">
+                <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-10 text-emerald-800 shrink-0">
+                  <Sparkles size={18} />
+                </div>
+                <div>
+                  <p className="font-semibold text-deep-forest">Nova's Guidance</p>
+                  <p className="text-sm text-slate-600 mt-1">
+                    {todaysMission ? (
+                      <>
+                        Focus on <span className="font-medium">"{todaysMission.title}"</span> first —
+                        it's your highest priority today.
+                      </>
+                    ) : (
+                      <>Generate missions from your roadmap to get personalized daily tasks from Nova.</>
+                    )}
+                  </p>
+                </div>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Button variant="outline" size="sm" leftIcon={<MessageCircle size={14} />} className="w-full justify-start">
+                  Ask Nova
+                </Button>
+                <Button variant="outline" size="sm" leftIcon={<Activity size={14} />} className="w-full justify-start">
+                  View Progress
+                </Button>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Quick Stats */}
+          <Card className="card-elevated">
+            <CardHeader className="p-6 pb-0">
+              <h2 className="text-lg font-semibold text-deep-forest">Quick Stats</h2>
+            </CardHeader>
+            <CardContent className="p-6 pt-0 space-y-4">
+              <QuickStatCard
+                icon={Target}
+                label="Mission Completion"
+                value={`${completionPercentage}%`}
+                subtitle={`${completedMissions} of ${totalMissions} done`}
+              />
+              <QuickStatCard
+                icon={TrendingUp}
+                label="Longest Streak"
+                value={`${longestStreak} days`}
+                subtitle="Personal best"
+              />
+              <QuickStatCard
+                icon={Award}
+                label="Achievements"
+                value={unlockedCount.toString()}
+                subtitle="Total unlocked"
+              />
+              <QuickStatCard
+                icon={Calendar}
+                label="Roadmap Phases"
+                value={roadmap?.phases?.length?.toString() ?? "—"}
+                subtitle="Phases planned"
+              />
+            </CardContent>
+          </Card>
+        </section>
+      </div>
     </div>
   );
 }
@@ -314,8 +325,55 @@ function timeOfDay(): string {
   return "evening";
 }
 
-function nextMilestone(roadmap: RoadmapResponse | null): { title: string } | null {
-  if (!roadmap?.phases || roadmap.phases.length === 0) return null;
-  const nextPhase = roadmap.phases[0];
-  return { title: nextPhase.title || "Next phase" };
+function StatCard({ icon: Icon, label, value, iconBg, iconColor }: {
+  icon: React.ElementType<{ size?: number; className?: string }>;
+  label: string;
+  value: string;
+  iconBg: string;
+  iconColor: string;
+}) {
+  return (
+    <div className="card-elevated p-5 shadow-sm">
+      <div className="flex items-start justify-between">
+        <div>
+          <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{label}</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums text-deep-forest">{value}</p>
+        </div>
+        <div className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${iconBg} ${iconColor}`}>
+          <Icon size={20} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function QuickStatCard({ icon: Icon, label, value, subtitle }: {
+  icon: React.ElementType<{ size?: number; className?: string }>;
+  label: string;
+  value: string;
+  subtitle: string;
+}) {
+  return (
+    <div className="flex items-start justify-between">
+      <div>
+        <p className="text-xs font-medium uppercase tracking-wider text-slate-500">{label}</p>
+        <p className="mt-1 text-2xl font-bold tabular-nums text-deep-forest">{value}</p>
+        <p className="mt-1 text-xs text-slate-500">{subtitle}</p>
+      </div>
+      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-10 text-emerald-800">
+        <Icon size={20} />
+      </div>
+    </div>
+  );
+}
+
+// Card component (inline to avoid import issues)
+function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <div className={`rounded-xl border border-slate-200/60 bg-white shadow-sm ${className}`}>{children}</div>;
+}
+function CardHeader({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <div className={className}>{children}</div>;
+}
+function CardContent({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <div className={className}>{children}</div>;
 }

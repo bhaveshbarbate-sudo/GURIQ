@@ -24,7 +24,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   if (status === "loading") {
     return (
-      <div className="grid min-h-screen place-items-center bg-mist">
+      <div className="grid min-h-screen place-items-center bg-background">
         <LoadingSpinner size="lg" label="Starting GURIQ…" />
       </div>
     );
@@ -35,11 +35,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-mist">
+    <div className="min-h-screen bg-background">
       <Sidebar />
-      <div className="lg:ml-[288px]">
+      <div className="lg:ml-[250px]">
         <Header />
-        <main className="min-h-screen pb-24 transition-all duration-200 lg:pb-0">
+        <main className="min-h-screen pb-24 lg:pb-0 transition-all duration-200">
           <div className="mx-auto w-full max-w-[1120px] px-5 py-6 sm:px-6 sm:py-7 lg:px-8 lg:py-8">
             {children}
           </div>

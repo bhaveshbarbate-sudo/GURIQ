@@ -38,7 +38,7 @@ export function GrowthScoreRing({ score, size = "md", className, children }: Gro
           cy={s.svg / 2}
           r={s.radius}
           fill="none"
-          stroke="rgb(226 232 240)"
+          stroke="var(--color-border)"
           strokeWidth={s.stroke}
         />
         <circle
@@ -46,7 +46,7 @@ export function GrowthScoreRing({ score, size = "md", className, children }: Gro
           cy={s.svg / 2}
           r={s.radius}
           fill="none"
-          stroke="rgb(8 122 99)"
+          stroke="var(--color-primary)"
           strokeWidth={s.stroke}
           strokeLinecap="round"
           strokeDasharray={circumference}

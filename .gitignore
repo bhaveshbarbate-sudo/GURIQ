@@ -71,3 +71,4 @@ frontend/test-results/
 **/test-results/
 *.last-run.json
 frontend/tests/auth-state.json
+.env*

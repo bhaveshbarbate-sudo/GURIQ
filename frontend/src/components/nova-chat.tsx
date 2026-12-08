@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { Button } from "@/components/ui/button";
 import { chatWithNova, regenerateNova } from "@/lib/api";
@@ -170,8 +170,8 @@ export function NovaChat({
                 className={cn(
                   "group max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed sm:max-w-[75%]",
                   message.role === "user"
-                    ? "bg-emerald-600 text-white rounded-br-md"
-                    : "bg-slate-100 text-slate-800 rounded-bl-md"
+                    ? "bg-emerald-600 text-white rounded-br-2xl"
+                    : "bg-white text-slate-800 rounded-bl-2xl border border-slate-200 shadow-sm"
                 )}
               >
                 <div
@@ -286,7 +286,7 @@ export function NovaChat({
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
-              className="flex-1 min-h-[44px] max-h-32 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-guriq focus:outline-none focus:ring-4 focus:ring-guriq/15 resize-none"
+              className="flex-1 min-h-[44px] max-h-32 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none focus:ring-4 focus:ring-primary/15 resize-none"
               rows={1}
               disabled={isLoading}
             />

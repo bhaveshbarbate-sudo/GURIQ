@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { ProtectedRoute } from "@/components/protected-route";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
@@ -70,7 +70,7 @@ function Achievements() {
         </div>
         <Link
           href="/profile"
-          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-guriq bg-guriq/10 hover:bg-guriq/20 transition-colors"
+          className="inline-flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-medium text-primary bg-primary/10 hover:bg-primary/20 transition-colors"
         >
           <Award size={18} />
           View Profile
@@ -89,7 +89,7 @@ function Achievements() {
             {Object.entries(achievements?.unlocked ?? {}).map(([key, value]) => (
               <Card key={key} className="overflow-hidden">
                 <CardHeader className="flex items-center gap-3">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-guriq/10 text-guriq">
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
                     <Award size={24} />
                   </div>
                   <div className="flex-1 min-w-0">

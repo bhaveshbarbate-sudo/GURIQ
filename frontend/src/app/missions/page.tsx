@@ -1,14 +1,16 @@
-"use client";
+﻿"use client";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardTitle } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 import { ComingSoon } from "@/components/ui/coming-soon";
 import { ErrorState } from "@/components/ui/error-state";
 import { LoadingSpinner } from "@/components/ui/loading-spinner";
 import { ProgressBar } from "@/components/ui/progress-bar";
 import { ProtectedRoute } from "@/components/protected-route";
 import { Textarea } from "@/components/ui/textarea";
+import { Tabs, TabPanel } from "@/components/ui/tabs";
 import { NovaMascot } from "@/components/nova-mascot";
 import {
   completeMission,
@@ -25,7 +27,8 @@ import {
   MissionsTodayResponse,
 } from "@/lib/types";
 import { normalizePercent } from "@/lib/utils";
-import { CheckCircle2, Circle, Clock, ListTodo, RefreshCw, Sparkles } from "lucide-react";
+import { CheckCircle2, Circle, Clock, ListTodo, RefreshCw, Sparkles, MessageCircle, HelpCircle, Map, BarChart3, Trophy, ArrowRight, Sparkles as SparklesIcon, Activity } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 export default function MissionsPage() {
@@ -41,6 +44,7 @@ function Missions() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [activeTab, setActiveTab] = useState("active");
 
   async function load() {
     setLoading(true);
@@ -87,6 +91,24 @@ function Missions() {
 
   const completed = missions?.missions.filter((m) => m.is_completed).length ?? 0;
   const total = missions?.missions.length ?? 0;
+  const activeMissions = missions?.missions.filter((m) => !m.is_completed) ?? [];
+  const availableMissions: MissionResponse[] = []; // Backend doesn't expose available yet
+  const completedMissions = missions?.missions.filter((m) => m.is_completed) ?? [];
+
+  const tabData = [
+    { id: "active", label: "Active", count: activeMissions.length, icon: <SparklesIcon className="h-4 w-4" /> },
+    { id: "available", label: "Available", count: availableMissions.length, icon: <ListTodo className="h-4 w-4" /> },
+    { id: "completed", label: "Completed", count: completedMissions.length, icon: <CheckCircle2 className="h-4 w-4" /> },
+  ];
+
+  const getMissionsForTab = (tabId: string) => {
+    switch (tabId) {
+      case "active": return activeMissions;
+      case "available": return availableMissions;
+      case "completed": return completedMissions;
+      default: return [];
+    }
+  };
 
   if (loading) {
     return (
@@ -101,47 +123,124 @@ function Missions() {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6 p-6 lg:p-8">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div className="flex items-center gap-4">
           <NovaMascot size="md" variant="focused" />
           <div>
-            <h1 className="text-2xl font-bold tracking-tight text-deep-forest sm:text-3xl">Today&apos;s missions</h1>
+            <h1 className="text-2xl font-bold tracking-tight text-deep-forest sm:text-3xl">Today's missions</h1>
             <p className="text-sm text-slate-500">{missions?.date ? new Date(missions.date).toDateString() : new Date().toDateString()}</p>
           </div>
         </div>
-        <Button onClick={handleGenerate} isLoading={generating} leftIcon={<Sparkles size={16} />}>
+        <Button onClick={handleGenerate} isLoading={generating} leftIcon={<SparklesIcon size={16} />}>
           Generate missions
         </Button>
       </header>
 
-      <Card>
+      {/* Daily Progress */}
+      <Card className="card-elevated">
         <CardContent className="p-5">
-          <ProgressBar value={total > 0 ? (completed / total) * 100 : 0} label="Daily progress" />
+          <ProgressBar value={total > 0 ? (completed / total) * 100 : 0} label="Daily progress" size="lg" color="emerald" />
         </CardContent>
       </Card>
 
-      {missions && missions.missions.length > 0 ? (
+      <Tabs tabs={tabData} activeTab={activeTab} onChange={setActiveTab} variant="default" />
+
+      {getMissionsForTab(activeTab).length > 0 ? (
         <div className="grid gap-4">
-          {missions.missions.map((mission) => (
+          {getMissionsForTab(activeTab).map((mission) => (
             <MissionRow key={mission.id} mission={mission} onUpdate={handleMissionUpdate} />
           ))}
         </div>
       ) : (
-        <ComingSoon
-          variant="feature"
-          icon={ListTodo}
-          title="Today's Missions"
-          description="Nova generates personalized daily missions based on your active roadmap. Complete onboarding and generate a roadmap first to unlock missions."
-          features={[
-            "Requires completed onboarding",
-            "Requires an active roadmap",
-            "Generate missions to begin",
-          ]}
-          actionLabel="Go to onboarding"
-          actionHref="/onboarding"
-        />
+        <div className="card text-center py-12 px-6 border-dashed border-slate-200">
+          {activeTab === "active" && (
+            <>
+              <p className="text-xl font-semibold text-deep-forest">No active missions today</p>
+              <p className="mt-2 text-sm text-slate-600">Generate missions from your roadmap to get started.</p>
+              <Button onClick={handleGenerate} leftIcon={<SparklesIcon size={16} />} className="mt-4">
+                Generate missions
+              </Button>
+            </>
+          )}
+          {activeTab === "available" && (
+            <>
+              <p className="text-xl font-semibold text-deep-forest">No available missions</p>
+              <p className="mt-2 text-sm text-slate-600">Check back after completing your current missions.</p>
+            </>
+          )}
+          {activeTab === "completed" && (
+            <>
+              <p className="text-xl font-semibold text-deep-forest">No completed missions yet</p>
+              <p className="mt-2 text-sm text-slate-600">Your completed missions will appear here.</p>
+            </>
+          )}
+        </div>
       )}
+
+      {/* Nova Assistance Panel */}
+      <Card className="card-elevated bg-emerald-10 border-emerald-20">
+        <CardContent className="p-5">
+          <div className="flex items-start gap-3 mb-4">
+            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-emerald-10 text-emerald-800 shrink-0">
+              <SparklesIcon size={18} />
+            </div>
+            <div>
+              <p className="font-semibold text-deep-forest">Nova's suggestion</p>
+              <p className="text-sm text-slate-600 mt-1">
+                {activeTab === "active" && activeMissions.length > 0 ? (
+                  <>
+                    Focus on <span className="font-medium">"{activeMissions[0].title}"</span> first —
+                    it's your highest priority today.
+                  </>
+                ) : activeTab === "completed" && completedMissions.length > 0 ? (
+                  <>
+                    Great progress! You've completed {completedMissions.length} mission{completedMissions.length !== 1 ? "s" : ""} today.
+                    Ready for the next one?
+                  </>
+                ) : (
+                  <>Generate missions from your roadmap to get personalized daily tasks from Nova.</>
+                )}
+              </p>
+            </div>
+          </div>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <Button variant="outline" size="sm" leftIcon={<MessageCircle size={14} />} className="w-full justify-start">
+              Ask Nova
+            </Button>
+            <Button variant="outline" size="sm" leftIcon={<Activity size={14} />} className="w-full justify-start">
+              View Progress
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Quick Actions */}
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold text-deep-forest">Quick Actions</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Link href="/roadmap">
+            <Button variant="outline" leftIcon={<Map size={16} />} className="w-full justify-start">
+              View Roadmap
+            </Button>
+          </Link>
+          <Link href="/progress">
+            <Button variant="outline" leftIcon={<BarChart3 size={16} />} className="w-full justify-start">
+              View Progress
+            </Button>
+          </Link>
+          <Link href="/content/skills">
+            <Button variant="outline" leftIcon={<Trophy size={16} />} className="w-full justify-start">
+              Browse Skills
+            </Button>
+          </Link>
+          <Link href="/nova">
+            <Button variant="primary" leftIcon={<SparklesIcon size={16} />} className="w-full justify-start">
+              Chat with Nova
+            </Button>
+          </Link>
+        </div>
+      </section>
     </div>
   );
 }
@@ -203,20 +302,20 @@ function MissionRow({
   }
 
   return (
-    <Card className={mission.is_completed ? "opacity-80" : ""}>
-      <CardContent className="p-5">
+    <Card className={cn(mission.is_completed ? "opacity-80" : "", "border-slate-200/60 rounded-xl p-5 shadow-sm")}>
+      <CardContent className="p-0">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex items-start gap-3">
             {mission.is_completed ? (
-              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-guriq" />
+              <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
             ) : (
-              <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-400" />
+              <Circle className="mt-0.5 h-5 w-5 shrink-0 text-slate-300" />
             )}
             <div>
               <CardTitle className="text-base font-medium">{mission.title}</CardTitle>
-              {mission.description && <p className="mt-1 text-sm text-slate-500">{mission.description}</p>}
+              {mission.description && <p className="mt-1 text-sm text-slate-500 line-clamp-2">{mission.description}</p>}
               <div className="mt-2 flex flex-wrap items-center gap-2">
-                <Badge variant={mission.is_completed ? "success" : "neutral"}>
+                <Badge variant={mission.is_completed ? "emerald" : "neutral"}>
                   {mission.is_completed ? "completed" : "pending"}
                 </Badge>
                 <span className="inline-flex items-center gap-1 text-xs text-slate-500">
@@ -269,11 +368,11 @@ function MissionRow({
         )}
 
         {showEvaluation && evaluation && (
-          <div className="mt-4 rounded-xl bg-guriq/10 p-4">
+          <div className="mt-4 rounded-xl bg-emerald-10 p-4">
             <div className="mb-2 flex items-center justify-between">
-              <h4 className="text-sm font-semibold text-guriq">Nova&apos;s feedback</h4>
+              <h4 className="text-sm font-semibold text-emerald-800">Nova's feedback</h4>
               {typeof evaluation.score === "number" && (
-                <Badge variant="success">{Math.round(normalizePercent(evaluation.score))}%</Badge>
+                <Badge variant="emerald">{Math.round(normalizePercent(evaluation.score))}%</Badge>
               )}
             </div>
             {evaluation.feedback && <p className="text-sm text-slate-700">{evaluation.feedback}</p>}

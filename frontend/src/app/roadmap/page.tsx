@@ -9,7 +9,8 @@ import { PhaseBadge } from "@/components/ui/phase-badge";
 import { NovaMascot } from "@/components/nova-mascot";
 import * as missionApi from "@/lib/api";
 import { RoadmapResponse } from "@/lib/types";
-import { Compass, RefreshCw, Sparkles } from "lucide-react";
+import { Compass, RefreshCw, Sparkles, Map, ListTodo, BarChart3, Trophy, Sparkles as SparklesIcon, ArrowRight, Activity } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 
 export default function RoadmapPage() {
@@ -103,7 +104,7 @@ function Roadmap() {
 
   if (!roadmap) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-6 p-6 lg:p-8">
         <header>
           <h1 className="text-2xl font-bold tracking-tight text-deep-forest sm:text-3xl">
             Your roadmap
@@ -122,71 +123,110 @@ function Roadmap() {
   }
 
   return (
-    <div className="space-y-6">
-      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="space-y-6 p-6 lg:p-8">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between mb-6">
         <div className="flex items-center gap-4">
           <NovaMascot size="md" variant="focused" />
           <div>
             <h1 className="text-2xl font-bold tracking-tight text-deep-forest sm:text-3xl">
               Your roadmap
             </h1>
-            <p className="text-sm text-slate-green">{roadmap.summary || roadmap.goal || "Built for your goals."}</p>
+            <p className="text-sm text-slate-500">{roadmap.summary || roadmap.goal || "Built for your goals."}</p>
           </div>
         </div>
         <div className="flex gap-2">
           <Button variant="outline" onClick={handleRebuild} isLoading={isRebuilding} leftIcon={<RefreshCw size={16} />}>
             Rebuild
           </Button>
-          <Button onClick={handleGenerate} isLoading={isGenerating} leftIcon={<Sparkles size={16} />}>
+          <Button onClick={handleGenerate} isLoading={isGenerating} leftIcon={<SparklesIcon size={16} />}>
             New roadmap
           </Button>
         </div>
       </header>
 
-      <div className="rounded-xl border border-slate-200/60 bg-white p-6 shadow-sm">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm font-medium text-slate-500">Duration</p>
-            <p className="text-lg font-semibold text-deep-forest">{roadmap.duration_days} days</p>
+      {/* Roadmap Info Card */}
+      <Card className="card-elevated">
+        <CardContent className="p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-slate-500">Duration</p>
+              <p className="text-lg font-semibold text-deep-forest">{roadmap.duration_days} days</p>
+            </div>
+            <div className="text-right">
+              <p className="text-sm font-medium text-slate-500">Created</p>
+              <p className="text-lg font-semibold text-deep-forest">
+                {roadmap.created_at ? new Date(roadmap.created_at).toLocaleDateString() : "Today"}
+              </p>
+            </div>
           </div>
-          <div className="text-right">
-            <p className="text-sm font-medium text-slate-500">Created</p>
-            <p className="text-lg font-semibold text-deep-forest">
-              {roadmap.created_at ? new Date(roadmap.created_at).toLocaleDateString() : "Today"}
-            </p>
-          </div>
-        </div>
-      </div>
+        </CardContent>
+      </Card>
 
+      {/* Phases */}
       <div className="space-y-4">
         {(roadmap.phases ?? []).length === 0 && (
           <EmptyState icon={Compass} title="Roadmap has no phases" description="Check back once Nova adds phases." />
         )}
         {(roadmap.phases ?? []).map((phase, index) => (
-          <div
-            key={phase.id || index}
-            className="rounded-xl border border-slate-200/60 bg-white p-6 shadow-sm"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <div className="mb-1 flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-md bg-guriq text-xs font-bold text-white">
-                    {index + 1}
-                  </span>
-                  <h3 className="text-base font-semibold text-deep-forest">{phase.title}</h3>
+          <Card key={phase.id || index} className="card-elevated">
+            <CardContent className="p-6">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <div className="mb-1 flex items-center gap-2">
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white text-emerald-800 border border-emerald-200 text-sm font-bold">
+                      {index + 1}
+                    </span>
+                    <h3 className="text-base font-semibold text-deep-forest">{phase.title}</h3>
+                  </div>
+                  {phase.description && <p className="mt-1 text-sm text-slate-500">{phase.description}</p>}
                 </div>
-                {phase.description && <p className="mt-1 text-sm text-slate-500">{phase.description}</p>}
+                <PhaseBadge status={phase.status || "not_started"} />
               </div>
-              <PhaseBadge status={phase.status || "not_started"} />
-            </div>
-            <div className="mt-3 text-xs text-slate-500">
-              Duration: {phase.duration_days} days
-            </div>
-            {/* Backend RoadmapPhaseResponse does not include tasks.
-                Task-level detail will be added when backend supports it. */}
-          </div>
+              <div className="mt-3 text-xs text-slate-500">
+                Duration: {phase.duration_days} days
+              </div>
+            </CardContent>
+          </Card>
         ))}
       </div>
+
+      {/* Quick Actions */}
+      <section className="space-y-4">
+        <h2 className="text-lg font-semibold text-deep-forest">Quick Actions</h2>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Link href="/missions">
+            <Button variant="outline" leftIcon={<ListTodo size={16} />} className="w-full justify-start">
+              View Missions
+            </Button>
+          </Link>
+          <Link href="/progress">
+            <Button variant="outline" leftIcon={<BarChart3 size={16} />} className="w-full justify-start">
+              View Progress
+            </Button>
+          </Link>
+          <Link href="/content/skills">
+            <Button variant="outline" leftIcon={<Trophy size={16} />} className="w-full justify-start">
+              Browse Skills
+            </Button>
+          </Link>
+          <Link href="/nova">
+            <Button variant="primary" leftIcon={<SparklesIcon size={16} />} className="w-full justify-start">
+              Chat with Nova
+            </Button>
+          </Link>
+        </div>
+      </section>
     </div>
   );
+}
+
+// Card component (inline)
+function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <div className={`rounded-xl border border-slate-200/60 bg-white shadow-sm ${className}`}>{children}</div>;
+}
+function CardHeader({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <div className={className}>{children}</div>;
+}
+function CardContent({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return <div className={className}>{children}</div>;
 }

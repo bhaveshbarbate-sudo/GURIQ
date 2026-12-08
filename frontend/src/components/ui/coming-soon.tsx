@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -66,7 +66,7 @@ export function ComingSoon({
             <div className="mt-8 max-w-md mx-auto space-y-3 text-left">
               {features.map((feature, i) => (
                 <div key={i} className="flex items-start gap-3 rounded-xl p-4 bg-white border border-slate-200/60">
-                  <div className="flex-shrink-0 flex items-center justify-center h-8 w-8 rounded-lg bg-guriq/10 text-guriq">
+                  <div className="flex-shrink-0 flex items-center justify-center h-8 w-8 rounded-lg bg-primary/10 text-primary">
                     <span className="text-sm font-medium">{i + 1}</span>
                   </div>
                   <p className="text-sm text-slate-700">{feature}</p>
@@ -91,7 +91,7 @@ export function ComingSoon({
     <div className={cn("rounded-2xl border border-dashed border-slate-300 bg-slate-50/50 p-6", className)}>
       <div className="flex items-start gap-4">
         {Icon && (
-          <div className="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-xl bg-guriq/10 text-guriq">
+          <div className="flex-shrink-0 flex items-center justify-center h-12 w-12 rounded-xl bg-primary/10 text-primary">
             <Icon className="h-6 w-6" strokeWidth={2} />
           </div>
         )}

@@ -134,7 +134,7 @@ export default function OnboardingPage() {
     return (
       <div className="grid min-h-screen place-items-center bg-slate-50/50 px-4">
         <div className="w-full max-w-md">
-          <ErrorState onRetry={() => window.location.reload()} />
+          <ErrorState title="Something went wrong" message="We couldn't load your introduction state." onRetry={() => window.location.reload()} />
         </div>
       </div>
     );

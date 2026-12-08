@@ -43,14 +43,15 @@ def _make_runtime_engine(url: str) -> object:
 
     # For SQLite, use as-is (no username/password rewriting needed)
     if sa_url.drivername == "sqlite":
-        # SQLite doesn't support username/password - return as-is for tests
-        args: dict = {}
-        query_params = dict(sa_url.query)
-        if "options" in query_params:
-            args["options"] = query_params["options"]
-        else:
-            args["options"] = "-c statement_timeout=300000"
-        return create_engine(url, connect_args=args)
+        # SQLite does not support PostgreSQL connection options.
+        return create_engine(url)
+    args: dict = {}
+    query_params = dict(sa_url.query)
+    if "options" in query_params:
+        args["options"] = query_params["options"]
+    else:
+        args["options"] = "-c statement_timeout=300000"
+    return create_engine(url, connect_args=args)
 
     # Extract project_ref from original username (postgres.project_ref)
     # Expected format: postgres.project_ref (Supabase pooler)
@@ -171,14 +172,15 @@ def _make_migration_engine(url: str) -> object:
 
     # For SQLite, use as-is (no username/password rewriting needed)
     if sa_url.drivername == "sqlite":
-        # SQLite doesn't support username/password - return as-is for tests
-        args: dict = {}
-        query_params = dict(sa_url.query)
-        if "options" in query_params:
-            args["options"] = query_params["options"]
-        else:
-            args["options"] = "-c statement_timeout=600000"
-        return create_engine(url, connect_args=args)
+        # SQLite does not support PostgreSQL connection options.
+        return create_engine(url)
+    args: dict = {}
+    query_params = dict(sa_url.query)
+    if "options" in query_params:
+        args["options"] = query_params["options"]
+    else:
+        args["options"] = "-c statement_timeout=600000"
+    return create_engine(url, connect_args=args)
 
     # Extract project_ref from original username (postgres.project_ref)
     # Expected format: postgres.project_ref (Supabase pooler)
